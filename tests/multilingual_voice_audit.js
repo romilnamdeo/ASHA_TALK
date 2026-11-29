@@ -94,6 +94,8 @@ async function main() {
       ['en-IN', 'Dashboard', 'Voice Visit', 'Confirm and Save', 'ui_en.png'],
       ['hi-IN', 'मुख्य पृष्ठ', 'बोलकर जानकारी दर्ज करें', 'पुष्टि करें और सहेजें', 'ui_hi.png'],
       ['hinglish', 'Dashboard', 'Bolkar Visit Record Karein', 'Confirm Karke Save Karein', 'ui_hinglish.png'],
+      ['bn-IN', 'ড্যাশবোর্ড', 'বলে ভিজিট লিখুন', 'নিশ্চিত করে সংরক্ষণ', 'ui_bn.png'],
+      ['gu-IN', 'ડેશબોર્ડ', 'બોલીને મુલાકાત', 'ખાતરી કરીને સાચવો', 'ui_gu.png'],
       ['mr-IN', 'मुख्यपृष्ठ', 'बोलून भेट नोंदवा', 'खात्री करून जतन करा', 'ui_mr.png'],
     ];
     for (const [code, dashTxt, visitTxt, confirmTxt, shot] of checks) {
@@ -106,7 +108,7 @@ async function main() {
       ok(`Lang ${code}: dashboard nav translated`, navDash.includes(dashTxt), navDash);
       ok(`Lang ${code}: visit nav translated`, navVisit.includes(visitTxt), navVisit);
       ok(`Lang ${code}: confirm button translated`, btnSave.includes(confirmTxt), btnSave);
-      ok(`Lang ${code}: speech locale valid`, ['en-IN', 'hi-IN', 'mr-IN'].includes(speechLoc), speechLoc);
+      ok(`Lang ${code}: speech locale valid`, ['en-IN', 'hi-IN', 'mr-IN', 'bn-IN', 'gu-IN'].includes(speechLoc), speechLoc);
       ok(`Screenshot ${shot} captured`, await cdp.screenshot(shot));
     }
 

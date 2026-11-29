@@ -1,32 +1,33 @@
-"""Built-in deterministic multilingual rule-based parser for Hindi / Hinglish / Marathi / English.
+"""Built-in deterministic multilingual rule-based parser for:
+Hindi / Hinglish / Marathi / Bengali / Gujarati / English.
 Works with NO API key. Also used as the fallback when the optional AI call fails."""
 import re
 
-_DEV = str.maketrans("०१२३४५६७८९", "0123456789")
+_DEV = str.maketrans("०१२३४५६७८९০১২৩৪৫৬৭৮৯૦૧૨૩૪૫૬૭૮૯", "012345678901234567890123456789")
 
 NUMWORDS = {
-    "ek": 1, "one": 1, "एक": 1,
-    "do": 2, "two": 2, "दो": 2, "दोन": 2,
-    "teen": 3, "three": 3, "तीन": 3,
-    "char": 4, "chaar": 4, "four": 4, "चार": 4,
-    "panch": 5, "paanch": 5, "five": 5, "पांच": 5, "पाँच": 5, "पाच": 5,
-    "chhe": 6, "chhah": 6, "chah": 6, "cheh": 6, "six": 6, "छह": 6, "छः": 6, "छे": 6, "सहा": 6,
-    "saat": 7, "seven": 7, "सात": 7,
-    "aath": 8, "eight": 8, "आठ": 8,
-    "nau": 9, "nine": 9, "नौ": 9, "नऊ": 9,
+    "ek": 1, "one": 1, "एक": 1, "এক": 1, "એક": 1,
+    "do": 2, "two": 2, "दो": 2, "दोन": 2, "দুই": 2, "બે": 2,
+    "teen": 3, "three": 3, "तीन": 3, "তিন": 3, "ત્રણ": 3,
+    "char": 4, "chaar": 4, "four": 4, "चार": 4, "চার": 4, "ચાર": 4,
+    "panch": 5, "paanch": 5, "five": 5, "पांच": 5, "पाँच": 5, "पाच": 5, "পাঁচ": 5, "પાંચ": 5,
+    "chhe": 6, "chhah": 6, "chah": 6, "cheh": 6, "six": 6, "छह": 6, "छः": 6, "छे": 6, "सहा": 6, "ছয়": 6, "ছয়": 6, "છ": 6,
+    "saat": 7, "seven": 7, "सात": 7, "সাত": 7, "સાત": 7,
+    "aath": 8, "eight": 8, "आठ": 8, "আট": 8, "આઠ": 8,
+    "nau": 9, "nine": 9, "नौ": 9, "नऊ": 9, "নয়": 9, "নয়": 9, "નવ": 9,
 }
 
 # Spoken number-word dictionary for blood pressure conversion (60-260 range)
 _TENS_AND_UNITS = {
-    "zero": 0, "ten": 10, "das": 10, "दस": 10, "दहा": 10,
-    "twenty": 20, "bees": 20, "बीस": 20, "वीस": 20,
-    "thirty": 30, "tees": 30, "तीस": 30,
-    "forty": 40, "fourty": 40, "chalis": 40, "chaalis": 40, "चालीस": 40, "चाळीस": 40,
-    "fifty": 50, "pachas": 50, "पचास": 50, "पन्नास": 50, "pannas": 50,
-    "sixty": 60, "saath": 60, "साठ": 60,
-    "seventy": 70, "sattar": 70, "सत्तर": 70,
-    "eighty": 80, "assi": 80, "अस्सी": 80, "ऐंशी": 80,
-    "ninety": 90, "nabbe": 90, "नब्बे": 90, "नव्वद": 90, "navvad": 90,
+    "zero": 0, "ten": 10, "das": 10, "दस": 10, "दहा": 10, "দশ": 10, "દસ": 10,
+    "twenty": 20, "bees": 20, "बीस": 20, "वीस": 20, "কুড়ি": 20, "વીસ": 20,
+    "thirty": 30, "tees": 30, "तीस": 30, "তিরিশ": 30, "ત્રીસ": 30,
+    "forty": 40, "fourty": 40, "chalis": 40, "chaalis": 40, "चालीस": 40, "चाळीस": 40, "চল্লিশ": 40, "ચાલીસ": 40,
+    "fifty": 50, "pachas": 50, "पचास": 50, "पन्नास": 50, "pannas": 50, "পঞ্চাশ": 50, "પચાસ": 50,
+    "sixty": 60, "saath": 60, "साठ": 60, "ষাট": 60, "સાઠ": 60,
+    "seventy": 70, "sattar": 70, "सत्तर": 70, "সত্তর": 70, "સિત્તેર": 70,
+    "eighty": 80, "assi": 80, "अस्सी": 80, "ऐंशी": 80, "আশি": 80, "એંસી": 80,
+    "ninety": 90, "nabbe": 90, "नब्बे": 90, "नव्वद": 90, "navvad": 90, "নব্বই": 90, "નેવું": 90,
     "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3,
     "four": 4, "char": 4, "five": 5, "panch": 5, "six": 6, "chhe": 6,
     "seven": 7, "saat": 7, "eight": 8, "aath": 8, "nine": 9, "nau": 9,
@@ -34,60 +35,68 @@ _TENS_AND_UNITS = {
     "one fifty": 150, "one sixty": 160, "one seventy": 170, "one eighty": 180,
     "one ninety": 190, "two hundred": 200,
     "one hundred": 100, "hundred": 100, "sau": 100, "ek sau": 100, "एक सौ": 100,
-    "shambhar": 100, "शंभर": 100,
+    "shambhar": 100, "शंभर": 100, "একশো": 100, "એક સો": 100, "સો": 100,
 }
 
-MONTH_WORDS = r"(?:mahine|mahina|mahinon|month|months|महीने|महीना|महिने|महिना|महिन्यांची|महिन्याची|मास)"
-NEG_START = {"nahi", "nahin", "no", "nope", "sorry", "matlab", "नहीं", "नही", "अरे", "arre", "oh", "नाही"}
+MONTH_WORDS = r"(?:mahine|mahina|mahinon|month|months|महीने|महीना|महिने|महिना|महिन्यांची|महिन्याची|मास|মাস|মাসের|মাসে|મહિના|મહિનો|મહિને)"
+NEG_START = {"nahi", "nahin", "no", "nope", "sorry", "matlab", "नहीं", "नही", "अरे", "arre", "oh", "नाही", "না", "નથી"}
 NAME_STOP = {
     "ko", "ki", "ka", "ke", "ne", "hai", "hain", "he", "है", "हैं", "को", "की", "का", "के", "ने",
     "आहे", "आहेत", "ची", "चा", "चे", "ला", "pregnant", "bp", "बीपी", "garbhwati", "गर्भवती",
     "गरोदर", "ho", "se", "and", "aur", "और", "आणि", "mahila", "patient", "aaj", "visit",
     "is", "was", "are", "has", "have", "had", "she", "her",
+    "এর", "কে", "হয়েছে", "আছে", "গর্ভবতী", "বিপি", "মাসের", "মাস",
+    "છે", "ને", "ની", "નું", "સગર્ભા", "ગર્ભવતી", "બીપી", "મહિના", "મહિનાની",
 }
 
 SYMPTOMS = {
     "swelling": [
-        "swelling", "sujan", "soojan", "sujhan", "सूजन", "सुजले", "सूज", "पाय सुज",
+        "swelling", "sujan", "soojan", "sujhan", "pair phool", "pairon mein sujan",
+        "सूजन", "सुजले", "सूज", "पाय सुज", "पैर फूल",
+        "ফোলা", "পা ফোলা", "পা ফুলে", "સોજો", "પગમાં સોજો", "પગ સુજે",
     ],
     "severe_headache": [
         "severe headache", "tez sar dard", "tez sir dard", "bahut sar dard", "bahut sir dard",
         "तेज़ सिर दर्द", "तेज सिर दर्द", "तेज़ सर दर्द", "तीव्र डोकेदुखी", "खूप डोकेदुखी",
+        "প্রচণ্ড মাথাব্যথা", "তীব্র মাথাব্যথা", "ખૂબ માથાનો દુખાવો", "તીવ્ર માથાનો દુખાવો",
     ],
     "headache": [
         "headache", "sar dard", "sir dard", "sar mein dard", "sir mein dard", "sar me dard",
         "sir me dard", "सिर दर्द", "सरदर्द", "सर दर्द", "सिर में दर्द", "सर में दर्द", "sardard",
-        "डोकेदुखी", "डोकं दुख",
+        "डोकेदुखी", "डोकं दुख", "মাথাব্যথা", "মাথা ব্যথা", "মাথা ধর", "માથાનો દુખાવો", "માથું દુખે",
     ],
     "blurred_vision": [
         "dhundhla", "dhundhli", "blurred", "blurry", "धुंधला", "धुंधली", "dhundh",
-        "धुसर", "धूसर", "दिसत नाही",
+        "धुसर", "धूसर", "दिसत नाही", "ঝাপসা", "অস্পষ্ট", "ઝાંખું", "ધૂંધળું",
     ],
     "bleeding": [
         "bleeding", "blood aa", "khoon aa", "khoon beh", "ब्लीडिंग", "खून आ", "खून बह",
-        "रक्तस्त्राव",
+        "रक्तस्त्राव", "রক্তপাত", "রক্তক্ষরণ", "রক্ত বের", "રક્તસ્ત્રાવ", "લોહી નીકળ", "બ્લીડિંગ",
     ],
-    "fever": ["bukhar", "fever", "बुखार", "ताप"],
-    "convulsions": ["daura", "daure", "fits", "convulsion", "दौरा", "दौरे", "झटके", "आकडी"],
+    "fever": ["bukhar", "fever", "बुखार", "ताप", "জ্বর", "તાવ"],
+    "convulsions": ["daura", "daure", "fits", "convulsion", "दौरा", "दौरे", "झटके", "आकडी", "খিঁচুনি", "આંચકી", "ખેંચ"],
     "reduced_baby_movement": [
         "kam hil", "hil nahi", "hilna band", "baby movement", "kam move", "कम हिल",
         "हिल नहीं", "हिलना बंद", "बाळाची हालचाल कमी", "हालचाल कमी",
+        "বাচ্চা কম নড়", "বাচ্চার নড়াচড়া কম", "બાળક ઓછું હલ", "હલનચલન ઓછું",
     ],
     "severe_abdominal_pain": [
         "pet mein dard", "pet me dard", "pet dard", "abdominal pain", "पेट में दर्द",
-        "पेट दर्द", "पोटात दुख", "पोटात तीव्र दुख",
+        "पेट दर्द", "पोटात दुख", "पोटात तीव्र दुख", "পেটে ব্যথা", "তীব্র পেট ব্যথা", "પેટમાં દુખાવો", "પેટ દુખે",
     ],
     "water_break": [
         "paani nikal", "pani nikal", "paani toot", "water break", "पानी निकल", "पानी की थैली",
-        "पाणी गेले", "पाणी सुटले",
+        "पाणी गेले", "पाणी सुटले", "জল ভাঙা", "পানি ভেঙে", "પાણી નીકળ", "પાણીની કોથળી",
     ],
     "breathlessness": [
         "saans phool", "saans fool", "saans lene", "breathless", "सांस फूल", "साँस फूल",
-        "दम लाग",
+        "दम लाग", "শ্বাসকষ্ট", "দম ফোলা", "શ્વાસ ચઢ", "શ્વાસ ફૂલ",
     ],
-    "pallor": ["peela", "peeli", "pale", "pallor", "पीला", "पीली", "फिकट"],
+    "pallor": ["peela", "peeli", "pale", "pallor", "पीला", "पीली", "फिकट", "ফ্যাকাশে", "ફીક્કું", "પીળાશ"],
 }
-NEG_WORDS = ("nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही")
+NEG_WORDS = ("nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही", "না", "নয়", "নেই", "નથી", "ના")
+UNKNOWN_WORDS = ("pata nahi", "maloom nahi", "not sure", "don't know", "dont know", "पता नहीं", "माहित नाही", "जानी ना", "জানি না", "ખબર નથી")
+PAST_WORDS = ("pehle", "earlier", "before", "previously", "पहले", "आधी", "আগে", "પહેલાં")
 
 
 def _norm(text):
@@ -95,27 +104,25 @@ def _norm(text):
 
 
 def _words_to_bp_digits(text):
-    """Convert common spoken English/Hindi/Marathi BP number phrases into digits before regex BP parsing."""
+    """Convert common spoken English/Hindi/Marathi/Bengali/Gujarati BP phrases into digits."""
     t = _norm(text).lower()
-    # Handle "ek sau pachas" / "one hundred fifty" / "ekashe pannas"
     hundreds_map = [
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(pachas|पचास|pannas|पन्नास|fifty)\b", "150"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(chalis|chaalis|चालीस|चाळीस|forty|fourty)\b", "140"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(tees|तीस|thirty)\b", "130"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(bees|बीस|वीस|twenty)\b", "120"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(das|दस|दहा|ten)\b", "110"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(saath|साठ|sixty)\b", "160"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(sattar|सत्तर|seventy)\b", "170"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(assi|अस्सी|eighty)\b", "180"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे)\s+(nabbe|नब्बे|navvad|नव्वद|ninety)\b", "190"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर)\b", "100"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)\b", "150"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)\b", "140"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(tees|तीस|তিরিশ|ત્રીસ|thirty)\b", "130"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(bees|बीस|वीस|কুড়ি|વીસ|twenty)\b", "120"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(das|दस|दहा|দশ|દસ|ten)\b", "110"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(saath|साठ|ষাট|સાઠ|sixty)\b", "160"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(sattar|सत्तर|সত্তর|સિત્તેર|seventy)\b", "170"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(assi|अस्सी|আশি|એંસી|eighty)\b", "180"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)\b", "190"),
+        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)\b", "100"),
     ]
     for pat, rep in hundreds_map:
         t = re.sub(pat, rep, t)
-    # Handle "one fifty", "one forty", etc.
     for phrase, val in sorted(_TENS_AND_UNITS.items(), key=lambda x: -len(x[0])):
         if val >= 20:
-            t = re.sub(r"\b" + re.escape(phrase) + r"\b", str(val), t)
+            t = re.sub(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", str(val), t)
     return t
 
 
@@ -123,22 +130,35 @@ def parse_bp(text):
     """Return (all readings, last reading). A reading is (sys, dia)."""
     t = _words_to_bp_digits(text)
     readings = []
-    pat = r"(\d{2,3})\s*(?:/|\bby\b|बाय|बै|\bupon\b|\bover\b|-)\s*(\d{2,3})"
+    pat = r"(\d{2,3})\s*(?:/|\bby\b|बाय|बै|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})"
     for m in re.finditer(pat, t):
-        after = t[m.end(): m.end() + 12]
-        if re.match(r"\s*(nahi|nahin|no\b|नहीं|नही|नाही)", after):
+        after = t[m.end(): m.end() + 14]
+        if re.match(r"\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી)", after):
             continue
         readings.append((int(m.group(1)), int(m.group(2))))
     if not readings:
-        for m in re.finditer(r"(?:bp|बीपी)\D{0,12}?(\d{2,3})\s+(\d{2,3})", t):
+        for m in re.finditer(r"(?:bp|बीपी|বিপি|બીપી)\D{0,12}?(\d{2,3})\s+(\d{2,3})", t):
             readings.append((int(m.group(1)), int(m.group(2))))
     return readings, (readings[-1] if readings else None)
+
+
+def parse_partial_bp(text):
+    """Detect partial BP component corrections like 'upar wala 130' or 'neeche wala 80'."""
+    t = _words_to_bp_digits(text)
+    out = {}
+    m_sys = re.search(r"(?:upar\s+wala|upper|systolic|ऊपर\s+वाला)\D{0,8}(\d{2,3})", t)
+    if m_sys:
+        out["bp_systolic"] = int(m_sys.group(1))
+    m_dia = re.search(r"(?:neeche\s+wala|niche\s+wala|lower|diastolic|नीचे\s+वाला)\D{0,8}(\d{2,3})", t)
+    if m_dia:
+        out["bp_diastolic"] = int(m_dia.group(1))
+    return out
 
 
 def is_bp_not_taken(text):
     t = _norm(text).lower()
     return bool(re.search(
-        r"(?:bp|बीपी)?\s*(?:nahi liya|nahin liya|not taken|yaad nahi|याद नहीं|नहीं लिया|नाही घेतला|skip|skipped)",
+        r"(?:bp|बीपी|বিপি|બીપી)?\s*(?:nahi liya|nahin liya|not taken|not measured|yaad nahi|याद नहीं|नहीं लिया|नाही घेतला|मोजले नाही|मोजला नाही|মাপা হয়নি|নেওয়া হয়নি|માપ્યું નથી|લીધું નથી|skip|skipped)",
         t,
     ))
 
@@ -146,36 +166,50 @@ def is_bp_not_taken(text):
 def parse_month(text):
     t = _norm(text).lower()
     found = None
-    for m in re.finditer(r"(\d{1,2})(?:st|nd|rd|th|वां|वाँ|व्या)?\s*" + MONTH_WORDS, t):
+    for m in re.finditer(r"(\d{1,2})(?:st|nd|rd|th|वां|वाँ|व्या|তম|મો)?\s*" + MONTH_WORDS, t):
         found = int(m.group(1))
     for m in re.finditer(r"([^\s,.]+)\s+" + MONTH_WORDS, t):
         if m.group(1) in NUMWORDS:
             found = NUMWORDS[m.group(1)]
-    for m in re.finditer(r"(?:month|mahina|महीना|महिना)\s+(\d{1,2})\b", t):
+    for m in re.finditer(r"(?:month|mahina|महीना|महिना|মাস|મહિનો)\s+(\d{1,2})\b", t):
         found = int(m.group(1))
     return found
 
 
-def parse_symptoms(text):
+def parse_symptoms_detailed(text):
+    """Return (present, negated, unknown, past) symptom code lists."""
     t = " " + _norm(text).lower().replace("khoon ki kami", "").replace("खून की कमी", "") + " "
-    out = []
+    present, negated, unknown, past = [], [], [], []
     for code, kws in SYMPTOMS.items():
-        # Avoid matching plain headache if severe_headache already matched at same spot
         for kw in kws:
             i = t.find(kw)
             while i != -1:
-                tail = re.split(r"[,.;।]", t[i + len(kw): i + len(kw) + 25])[0]
-                head = re.split(r"[,.;।]", t[max(0, i - 14): i])[-1]
-                negated = any(w in tail for w in NEG_WORDS) or head.strip().endswith(("no", "koi", "बिना", "bina"))
-                if not negated:
-                    if code == "headache" and "severe_headache" in out:
-                        break
-                    out.append(code)
-                    break
+                tail = re.split(r"[,.;।]", t[i + len(kw): i + len(kw) + 32])[0]
+                head = re.split(r"[,.;।]", t[max(0, i - 18): i])[-1]
+                window = head + " " + tail
+                is_unk = any(w in tail or w in head for w in UNKNOWN_WORDS)
+                is_neg = any(w in tail for w in NEG_WORDS) or head.strip().endswith(("no", "koi", "बिना", "bina"))
+                is_past = any(w in head for w in PAST_WORDS) and ("ab nahi" in t[i:] or "अभी नहीं" in t[i:] or is_neg)
+                if is_unk:
+                    if code not in unknown:
+                        unknown.append(code)
+                elif is_past:
+                    if code not in past:
+                        past.append(code)
+                elif is_neg:
+                    if code not in negated:
+                        negated.append(code)
+                else:
+                    if not (code == "headache" and "severe_headache" in present):
+                        if code not in present:
+                            present.append(code)
                 i = t.find(kw, i + 1)
-            if code in out:
-                break
-    return out
+    return present, negated, unknown, past
+
+
+def parse_symptoms(text):
+    present, _, _, _ = parse_symptoms_detailed(text)
+    return present
 
 
 def _fmt_name(n):
@@ -183,9 +217,22 @@ def _fmt_name(n):
     return n.title() if re.match(r"^[A-Za-z .'-]+$", n) else n
 
 
+def parse_candidate_names(text):
+    """Detect if two distinct names appear like 'Sunita ya Meena'."""
+    t = _norm(text)
+    m = re.match(r"^\s*([A-Za-z\u0900-\u0CFF]+)\s+(?:ya|or|या|किंवा|বা|અથવા)\s+([A-Za-z\u0900-\u0CFF]+)\b", t, re.I)
+    if m:
+        n1, n2 = _fmt_name(m.group(1)), _fmt_name(m.group(2))
+        if n1.lower() not in NAME_STOP and n2.lower() not in NAME_STOP and n1.lower() != n2.lower():
+            return [n1, n2]
+    return []
+
+
 def parse_name(text):
     t = _norm(text)
-    m = re.search(r"(?:naam|name|नाम|नाव)\s+([^\s,।.]+(?:\s+(?:devi|bai|देवी|बाई))?)", t, re.I)
+    if parse_candidate_names(t):
+        return None
+    m = re.search(r"(?:naam|name|नाम|नाव|নাম|નામ)\s+([^\s,।.]+(?:\s+(?:devi|bai|देवी|बाई|দেবী|બેન))?)", t, re.I)
     if m:
         return _fmt_name(m.group(1))
     toks = []
@@ -216,10 +263,14 @@ def parse_extra(text):
 
 def parse_visit(text):
     readings, bp = parse_bp(text)
+    partial_bp = parse_partial_bp(text) if not bp else {}
     iron, tt = parse_extra(text)
     month = parse_month(text)
+    cands = parse_candidate_names(text)
     name = parse_name(text)
     bp_skipped = is_bp_not_taken(text)
+    present, negated, unknown, past = parse_symptoms_detailed(text)
+
     missing = []
     if not name:
         missing.append("name")
@@ -227,19 +278,28 @@ def parse_visit(text):
         missing.append("pregnancy_month")
     if not bp and not bp_skipped:
         missing.append("bp")
+
+    uncertain = list(unknown)
+    if cands:
+        uncertain.append("name")
+
     return {
         "name": name,
+        "candidate_names": cands,
         "pregnancy_month": month,
-        "bp_systolic": bp[0] if bp else None,
-        "bp_diastolic": bp[1] if bp else None,
+        "bp_systolic": bp[0] if bp else partial_bp.get("bp_systolic"),
+        "bp_diastolic": bp[1] if bp else partial_bp.get("bp_diastolic"),
         "bp_not_taken": bp_skipped,
-        "symptoms": parse_symptoms(text),
+        "symptoms": present,
+        "negated_symptoms": negated,
+        "unknown_symptoms": unknown,
+        "past_symptoms": past,
         "iron_tablets": iron,
         "tt_injection": tt,
         "bp_readings_heard": len(readings),
         "bp_changed": len(set(readings)) > 1,
         "missing_fields": missing,
-        "uncertain_fields": [],
+        "uncertain_fields": uncertain,
         "correction_details": (
             "Multiple BP values heard; using last reading %s/%s" % (bp[0], bp[1])
             if len(set(readings)) > 1 and bp
@@ -268,6 +328,9 @@ def parse_answer(field, text):
         _, bp = parse_bp(t)
         if bp:
             return {"bp_systolic": bp[0], "bp_diastolic": bp[1], "bp_not_taken": False}
+        part = parse_partial_bp(t)
+        if part:
+            return part
         t_digits = _words_to_bp_digits(t)
         nums = re.findall(r"\b(\d{2,3})\b", t_digits)
         if len(nums) >= 2:
@@ -275,13 +338,19 @@ def parse_answer(field, text):
     return {}
 
 
-YES = ("haan", "han ", "haa", "yes", "sahi", "theek", "ठीक", "सही", "हाँ", "हां", "हा ", "ok", "okay", "correct", "bilkul", "हो", "बरोबर")
-NO = ("nahi", "nahin", "no", "galat", "wrong", "नहीं", "नही", "गलत", "ग़लत", "नाही", "चूक")
+YES = (
+    "haan", "han ", "haa", "yes", "sahi", "theek", "ठीक", "सही", "हाँ", "हां", "हा ",
+    "ok", "okay", "correct", "bilkul", "हो", "बरोबर", "হ্যাঁ", "ঠিক আছে", "હા", "બરાબર",
+)
+NO = (
+    "nahi", "nahin", "no", "galat", "wrong", "नहीं", "नही", "गलत", "ग़लत",
+    "नाही", "चूक", "না", "ভুল", "નથી", "ના", "ખોટું",
+)
 
 
 def classify_confirmation(text):
     t = " " + _norm(text).lower() + " "
-    if parse_bp(t)[1] or parse_month(t) is not None or parse_symptoms(t):
+    if parse_bp(t)[1] or parse_partial_bp(t) or parse_month(t) is not None or parse_symptoms(t):
         return "correction"
     if any(w in t for w in NO):
         return "no"

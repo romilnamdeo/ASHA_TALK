@@ -5,9 +5,29 @@
 (function () {
   var $ = function (id) { return document.getElementById(id); };
   var I18N = typeof AshaI18n !== "undefined" ? AshaI18n : null;
+  var CMD = typeof AshaCommands !== "undefined" ? AshaCommands : null;
+  var CHARTS = typeof AshaCharts !== "undefined" ? AshaCharts : null;
+
+  var CONV_STATES = {
+    IDLE: "IDLE",
+    LISTENING: "LISTENING",
+    PROCESSING: "PROCESSING",
+    CLARIFYING: "CLARIFYING",
+    CONFIRMING: "CONFIRMING",
+    REFERRAL_PROMPT: "REFERRAL_PROMPT",
+    COMPLETED: "COMPLETED",
+    PAUSED: "PAUSED",
+    ERROR_RECOVERY: "ERROR_RECOVERY"
+  };
 
   var S = {
     mode: "idle",
+    convState: CONV_STATES.IDLE,
+    paused: false,
+    pausedReturnState: null,
+    selectedPatient: null,
+    idleTimer: null,
+    lastBriefing: null,
     draft: null,
     answering: null,
     parts: [],
@@ -74,6 +94,32 @@
   function setStatus(txt) { if ($("status")) { $("status").textContent = txt; } }
 
   function setVoiceState(code, label) {
+    var stateMap = {
+      ready: CONV_STATES.IDLE,
+      listening: CONV_STATES.LISTENING,
+      processing: CONV_STATES.PROCESSING,
+      missing: CONV_STATES.CLARIFYING,
+      confirm: CONV_STATES.CONFIRMING,
+      saved: CONV_STATES.COMPLETED,
+      paused: CONV_STATES.PAUSED,
+      error: CONV_STATES.ERROR_RECOVERY,
+      denied: CONV_STATES.ERROR_RECOVERY
+    };
+    if (stateMap[code]) { S.convState = stateMap[code]; }
+    var cb = $("conv-state-badge");
+    if (cb) {
+      if (S.convState === CONV_STATES.IDLE) { cb.hidden = true; }
+      else { cb.hidden = false; cb.textContent = S.convState; }
+    }
+    var bp = $("btn-pause");
+    var bc = $("btn-cancel-visit");
+    var activeConv = S.mode !== "idle" || S.listening || S.paused;
+    if (bp) {
+      bp.hidden = !activeConv;
+      bp.textContent = S.paused ? t("btn_resume") : t("btn_pause");
+    }
+    if (bc) { bc.hidden = !activeConv; }
+
     var el = $("state-pill");
     if (!el) { return; }
     if (code === "ready") { el.hidden = true; return; }
@@ -84,6 +130,7 @@
       missing: "pill warn-pill",
       confirm: "pill warn-pill",
       saved: "pill ok-pill",
+      paused: "pill neutral",
       denied: "pill err-pill",
       offline: "pill err-pill",
       error: "pill err-pill"
@@ -498,13 +545,126 @@
     }
   }
 
+  function resetIdleTimer() {
+    if (S.idleTimer) { clearTimeout(S.idleTimer); S.idleTimer = null; }
+    if (S.mode !== "idle" && !S.paused) {
+      S.idleTimer = setTimeout(function () {
+        if (S.mode !== "idle" && !S.paused && !S.listening && !S.speaking) {
+          setStatus(t("idle_timeout_msg"));
+        }
+      }, 30000);
+    }
+  }
+
+  function pauseConversation() {
+    if (S.paused) { return; }
+    S.paused = true;
+    S.pausedReturnState = S.mode;
+    stopListening();
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+    S.speaking = false;
+    setVoiceState("paused", t("paused_status"));
+    setStatus(t("paused_status"));
+  }
+
+  function resumeConversation() {
+    if (!S.paused) { return; }
+    S.paused = false;
+    var ret = S.pausedReturnState || S.mode || "idle";
+    S.pausedReturnState = null;
+    if (ret === "clarify" && S.lastQuestion) {
+      setVoiceState("missing", t("clarify_status"));
+      setStatus(t("clarify_status"));
+      ask(S.lastQuestion);
+    } else if (ret === "confirm" && S.lastReadback) {
+      setVoiceState("confirm", t("confirm_status"));
+      setStatus(t("confirm_status"));
+      ask(S.lastReadback);
+    } else {
+      setVoiceState("ready");
+      setStatus(t("ready_status"));
+    }
+  }
+
+  function execVoiceCommand(cmd, rawText) {
+    if (!cmd) { return false; }
+    if (cmd.intent === "pause") { pauseConversation(); return true; }
+    if (cmd.intent === "continue") { resumeConversation(); return true; }
+    if (cmd.intent === "cancel_visit") { discardVisit(); return true; }
+    if (cmd.intent === "new_visit") { discardVisit(); showSection("visit"); return true; }
+    if (cmd.intent === "repeat_last") {
+      var toSay = S.lastQuestion || S.lastReadback || (S.lastBriefing && S.lastBriefing.text) || t("ready_status");
+      speak(toSay);
+      return true;
+    }
+    if (cmd.intent === "change_lang" && cmd.lang) {
+      if ($("lang")) { $("lang").value = cmd.lang; }
+      if ($("s-lang")) { $("s-lang").value = cmd.lang; }
+      applyI18n();
+      speak(t("lang_switched_msg"));
+      return true;
+    }
+    if (cmd.intent === "open_dashboard") { showSection("dashboard"); return true; }
+    if (cmd.intent === "open_patients") { showSection("patients"); return true; }
+    if (cmd.intent === "open_followups") { showSection("followups"); return true; }
+    if (cmd.intent === "open_overdue") {
+      showSection("followups");
+      S.fuTab = "overdue";
+      if (typeof document !== "undefined" && document.querySelectorAll) {
+        document.querySelectorAll("[data-fu]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-fu") === "overdue"); });
+      }
+      renderFollowupsSection();
+      return true;
+    }
+    if (cmd.intent === "open_alerts") { showSection("alerts"); return true; }
+    if (cmd.intent === "open_referrals") { showSection("referrals"); return true; }
+    if (cmd.intent === "open_settings") { showSection("settings"); return true; }
+    if (cmd.intent === "read_briefing") {
+      showSection("dashboard");
+      speakBriefing();
+      return true;
+    }
+    if (cmd.intent === "read_today_visits") {
+      var st = (DASH && DASH.stats) || {};
+      var msg = t("today_visits_spoken", { n: st.today_visits || 0, due: st.due_today || 0 });
+      setStatus(msg);
+      speak(msg);
+      return true;
+    }
+    if (cmd.intent === "read_prev_bp" || cmd.intent === "read_patient_bp") {
+      readSelectedPatientBP();
+      return true;
+    }
+    if (cmd.intent === "search_patient" && cmd.query) {
+      showSection("patients");
+      if ($("p-search")) { $("p-search").value = cmd.query; }
+      loadPatients(cmd.query);
+      return true;
+    }
+    return false;
+  }
+
   /* ---------- conversation & extraction ---------- */
   function handle(text) {
     text = (text || "").trim();
     if (!text) { return; }
+    resetIdleTimer();
     if ($("transcript-box")) { $("transcript-box").hidden = false; }
     $("said").textContent = text;
     if ($("btn-retry")) { $("btn-retry").hidden = true; }
+
+    var cmd = CMD ? CMD.parseCommand(text) : null;
+    if (cmd) {
+      var alwaysCmd = ["pause", "continue", "cancel_visit", "repeat_last", "change_lang", "open_dashboard", "open_patients", "open_followups", "open_overdue", "open_alerts", "open_referrals", "open_settings", "read_briefing", "read_today_visits", "read_prev_bp", "read_patient_bp", "search_patient", "new_visit"];
+      if (alwaysCmd.indexOf(cmd.intent) >= 0) {
+        if (execVoiceCommand(cmd, text)) { return; }
+      }
+    }
+    if (S.paused) {
+      setStatus(t("paused_status"));
+      return;
+    }
+
     setVoiceState("processing", t("processing_status"));
     setStatus(t("processing_status"));
 
@@ -718,6 +878,10 @@
         S.visitId = d.visit_id;
         S.lastRisk = d.risk;
         S.lastDue = d.next_visit_due;
+        if ($("consent-check") && $("consent-check").checked && d.patient_id) {
+          api("/api/consent", { patient_id: d.patient_id, language: speechLocale(), scope: "maternal_visit_recording" }).then(function () {}, function () {});
+        }
+        api("/api/analytics/event", { event_type: "visit_saved", input_mode: S.source || "voice", language: speechLocale() }).then(function () {}, function () {});
         setVoiceState("saved", t("saved_status", { due: d.next_visit_due }));
         setStatus(t("saved_status", { due: d.next_visit_due }));
         showBanner(d.risk);
@@ -766,12 +930,16 @@
 
   function finish() {
     S.mode = "idle";
+    S.paused = false;
+    S.pausedReturnState = null;
+    if (S.idleTimer) { clearTimeout(S.idleTimer); S.idleTimer = null; }
     S.draft = null;
     S.answering = null;
     S.parts = [];
     S.lastQuestion = "";
     S.lastQuestionObj = null;
     S.lastReadbackObj = null;
+    setVoiceState("ready");
     if ($("dup-picker")) { $("dup-picker").hidden = true; }
     if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
   }
@@ -847,6 +1015,7 @@
         renderAlertsSection();
         renderFollowupsSection();
         renderReferralsSection();
+        loadBriefing();
       },
       function () {
         if ($("list")) { $("list").textContent = t("offline"); }
@@ -1029,9 +1198,25 @@
     }, function () {});
   }
 
+  function readSelectedPatientBP() {
+    var sel = S.selectedPatient;
+    if (!sel || !sel.visits || !sel.visits.length) {
+      var noneMsg = t("no_prev_bp_msg");
+      setStatus(noneMsg);
+      speak(noneMsg);
+      return;
+    }
+    var latest = sel.visits[0];
+    var bpStr = latest.bp_not_taken ? t("not_taken") : (latest.bp_systolic + " by " + latest.bp_diastolic);
+    var msg = t("prev_bp_spoken", { name: sel.patient.name, bp: bpStr, date: latest.created_at || "" });
+    setStatus(msg);
+    speak(msg);
+  }
+
   function viewPatient(pid) {
     api("/api/patients/" + pid).then(function (r) {
       if (!r.ok) { return; }
+      S.selectedPatient = r.data;
       var prof = $("patient-profile");
       prof.hidden = false;
       var p = r.data.patient;
@@ -1055,8 +1240,11 @@
 
       prof.innerHTML =
         '<div class="row"><h3>' + esc(p.name) + " (" + esc(p.patient_code) + ")</h3>" +
-        '<button class="btn btn-sm btn-outline" id="btn-close-prof">' + esc(t("btn_cancel")) + "</button></div>" +
+        '<div class="row row-start">' +
+        '<button class="btn btn-sm btn-outline" id="btn-read-prev-bp">' + esc(t("btn_read_prev_bp")) + "</button>" +
+        '<button class="btn btn-sm btn-outline" id="btn-close-prof">' + esc(t("btn_cancel")) + "</button></div></div>" +
         '<p class="muted">' + esc(t("lbl_worker_village")) + ": " + esc(p.village || "—") + " · " + esc(p.created_at) + "</p>" +
+        '<div id="bp-chart" class="bp-chart-wrap"></div><div id="bp-chart-detail" class="small-note muted"></div>' +
         "<h4>Visit &amp; BP History (" + visits.length + ")</h4>" +
         (visits.length
           ? visits.map(function (v) {
@@ -1072,6 +1260,10 @@
             }).join("")
           : '<p class="muted">' + esc(t("no_items")) + "</p>");
 
+      if (CHARTS && $("bp-chart")) {
+        CHARTS.renderBPChart($("bp-chart"), visits, $("bp-chart-detail"));
+      }
+      if ($("btn-read-prev-bp")) { $("btn-read-prev-bp").onclick = readSelectedPatientBP; }
       if ($("btn-close-prof")) { $("btn-close-prof").onclick = function () { prof.hidden = true; }; }
     });
   }
@@ -1377,8 +1569,127 @@
 
     renderNet();
     refreshDash();
+    loadSettingsPanels();
   }
 
-  window.__asha = { S: S, handle: handle, save: save, esc: esc, applyI18n: applyI18n };
+  function loadBriefing() {
+    api("/api/briefing?lang=" + encodeURIComponent(langKey())).then(function (r) {
+      if (!r.ok) { return; }
+      S.lastBriefing = r.data;
+      if ($("briefing-text")) { $("briefing-text").textContent = r.data.text || "—"; }
+    }, function () {});
+  }
+
+  function speakBriefing() {
+    if (S.lastBriefing && S.lastBriefing.text) {
+      speak(S.lastBriefing.text);
+      return;
+    }
+    api("/api/briefing?lang=" + encodeURIComponent(langKey())).then(function (r) {
+      if (r.ok && r.data) {
+        S.lastBriefing = r.data;
+        if ($("briefing-text")) { $("briefing-text").textContent = r.data.text; }
+        speak(r.data.text);
+      }
+    }, function () {});
+  }
+
+  function loadSettingsPanels() {
+    if ($("cmd-help-list") && CMD && CMD.HELP_EXAMPLES) {
+      $("cmd-help-list").innerHTML = CMD.HELP_EXAMPLES.map(function (ex) {
+        return "<li>" + esc(ex) + "</li>";
+      }).join("");
+    }
+    if ($("cmd-help-toggle") && $("cmd-help")) {
+      $("cmd-help-toggle").onclick = function () { $("cmd-help").hidden = !$("cmd-help").hidden; };
+    }
+    if ($("btn-pause")) {
+      $("btn-pause").onclick = function () {
+        if (S.paused) { resumeConversation(); }
+        else { pauseConversation(); }
+      };
+    }
+    if ($("btn-cancel-visit")) { $("btn-cancel-visit").onclick = discardVisit; }
+    if ($("btn-brief-listen")) { $("btn-brief-listen").onclick = speakBriefing; }
+    if ($("btn-brief-repeat")) { $("btn-brief-repeat").onclick = speakBriefing; }
+    if ($("btn-brief-stop")) {
+      $("btn-brief-stop").onclick = function () {
+        try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+        S.speaking = false;
+      };
+    }
+    if ($("brief-open-overdue")) {
+      $("brief-open-overdue").onclick = function () { execVoiceCommand({ intent: "open_overdue" }); };
+    }
+    if ($("brief-open-alerts")) {
+      $("brief-open-alerts").onclick = function () { showSection("alerts"); };
+    }
+    if ($("stt-status-list")) {
+      api("/api/stt/status").then(function (r) {
+        if (!r.ok || !r.data) { return; }
+        var provs = r.data.providers || [];
+        $("stt-status-list").innerHTML = provs.map(function (p) {
+          return '<div class="frow"><span>' + esc(p.label) + "</span><b>" + (p.available ? "✅ Ready" : "⏳ Not configured") + "</b></div>";
+        }).join("");
+      }, function () {});
+    }
+    if ($("impact-metrics")) {
+      api("/api/analytics").then(function (r) {
+        if (!r.ok || !r.data) { return; }
+        var op = r.data.operational || {};
+        var pt = r.data.pilot_targets || {};
+        $("impact-metrics").innerHTML =
+          '<div class="frow"><span>Visits Recorded (Measured)</span><b>' + esc(op.total_visits_recorded) + "</b></div>" +
+          '<div class="frow"><span>Voice Visits (Measured)</span><b>' + esc(op.voice_visits) + "</b></div>" +
+          '<div class="frow"><span>High-Risk Referrals (Measured)</span><b>' + esc(op.referrals_created) + "</b></div>" +
+          '<div class="frow"><span>Pilot Target: Time Reduction</span><b>' + esc(pt.documentation_time_reduction_target) + "</b></div>";
+      }, function () {});
+    }
+    if ($("btn-run-bench")) {
+      $("btn-run-bench").onclick = function () {
+        api("/api/analytics/benchmark").then(function (r) {
+          if (!r.ok || !r.data || !$("bench-results")) { return; }
+          $("bench-results").hidden = false;
+          var dev = (r.data.splits && r.data.splits.dev) || {};
+          var held = (r.data.splits && r.data.splits.heldout) || {};
+          $("bench-results").innerHTML =
+            "<strong>50-Sentence Benchmark (" + esc(r.data.parser_runtime_ms) + " ms):</strong><br>" +
+            "Dev (25): exact=" + esc(Math.round((dev.exact_record_accuracy || 0) * 100)) + "%, bp=" + esc(Math.round((dev.bp_accuracy || 0) * 100)) + "%<br>" +
+            "Held-out (25): exact=" + esc(Math.round((held.exact_record_accuracy || 0) * 100)) + "%, bp=" + esc(Math.round((held.bp_accuracy || 0) * 100)) + "%";
+        }, function () {});
+      };
+    }
+    if ($("auth-status-line")) {
+      api("/api/auth/status").then(function (r) {
+        if (!r.ok || !r.data) { return; }
+        var d = r.data;
+        $("auth-status-line").textContent = "Auth required: " + (d.auth_required ? "YES" : "NO (Demo Mode)") +
+          (d.user ? " · Signed in as " + d.user.username + " (" + d.user.role + ")" : "");
+        if ($("btn-auth-logout")) { $("btn-auth-logout").hidden = !d.user; }
+      }, function () {});
+    }
+    if ($("btn-auth-login")) {
+      $("btn-auth-login").onclick = function () {
+        var u = $("auth-user") ? $("auth-user").value.trim() : "";
+        var p = $("auth-pass") ? $("auth-pass").value : "";
+        api("/api/auth/login", { username: u, password: p }).then(function (r) {
+          if ($("auth-msg")) {
+            $("auth-msg").textContent = r.ok ? "Signed in as " + r.data.user.username + " (" + r.data.user.role + ")" : (r.data.error || "Login failed");
+          }
+          loadSettingsPanels();
+        }, function () {});
+      };
+    }
+    if ($("btn-auth-logout")) {
+      $("btn-auth-logout").onclick = function () {
+        api("/api/auth/logout", {}).then(function () {
+          if ($("auth-msg")) { $("auth-msg").textContent = "Signed out."; }
+          loadSettingsPanels();
+        }, function () {});
+      };
+    }
+  }
+
+  window.__asha = { S: S, handle: handle, save: save, esc: esc, applyI18n: applyI18n, CONV_STATES: CONV_STATES };
   init();
 })();

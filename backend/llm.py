@@ -86,3 +86,16 @@ def parse_ai_reply(raw, symptom_codes):
         "tt_injection": True if d.get("tt_injection") is True else None,
     }
     return out
+
+
+def verify_evidence(rec, transcript):
+    """Strip hallucinated BP numbers if neither digit nor number-word appears in transcript."""
+    t = (transcript or "").lower()
+    if rec.get("bp_systolic") is not None:
+        s_str = str(rec["bp_systolic"])
+        if s_str not in t and not re.search(r"\b(one|ek|एक|sau|सौ|hundred|ekashe|একশো|સો)\b", t):
+            rec["bp_systolic"] = None
+            rec["bp_diastolic"] = None
+            if "bp" not in rec.get("uncertain_fields", []):
+                rec.setdefault("uncertain_fields", []).append("bp")
+    return rec

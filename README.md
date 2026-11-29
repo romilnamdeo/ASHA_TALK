@@ -8,15 +8,16 @@
 ASHA (Accredited Social Health Activist) workers in rural India conduct home pregnancy visits in challenging conditions (low-end Android phones, unstable internet, long hours) and often document registers manually at night. Future pilot targets (not yet achieved results) aim for 50% lower documentation time and 90% same-day recording accuracy.
 
 ## Proposed Solution
-ASHA Talk lets the ASHA worker speak naturally in Hindi, Hinglish, Marathi, or English after a visit. The app extracts structured fields, asks one clarification question at a time, reads the record aloud for explicit confirmation, evaluates transparent deterministic warning rules, manages follow-ups, and prepares referral alerts with optional GPS map links.
+ASHA Talk lets the ASHA worker speak naturally in Hindi, Hinglish, Marathi, Bengali, Gujarati, or English after a visit. The app extracts structured fields (including negated, past, and unknown symptoms), asks one clarification question at a time, reads the record aloud for explicit confirmation, evaluates transparent deterministic warning rules, manages follow-ups, and prepares referral alerts with optional GPS map links.
 
 ## Key Features
-- **Multilingual Voice Visit**: Web Speech API (`hi-IN`, `mr-IN`, `en-IN`) + manual text input + demo chips.
-- **Intelligent Clarification & Self-Correction**: Handles missing fields, `"BP not taken"`, and spoken corrections (`"BP 150 by 100... nahi 130 by 90 tha"`).
+- **Continuous Two-Way Voice Conversation**: State machine (`IDLE` → `LISTENING` → `PROCESSING` → `CLARIFYING` → `CONFIRMING` → `COMPLETED` / `PAUSED`), spoken commands (`yes`, `no`, `repeat`, `pause`, `continue`, `cancel`), and global voice navigation (`frontend/commands.js`).
+- **6-Language Support**: Web Speech API & full UI + parser + clarification + read-back in **Hindi (`hi-IN`)**, **Hinglish (`hi-IN`)**, **Marathi (`mr-IN`)**, **Bengali (`bn-IN`)**, **Gujarati (`gu-IN`)**, and **English (`en-IN`)**. See [`LANGUAGE_SUPPORT.md`](LANGUAGE_SUPPORT.md).
+- **Daily Spoken Briefing & Patient BP Trends**: Live DB summary spoken aloud on Dashboard (`GET /api/briefing`) and interactive inline SVG BP history chart (`frontend/charts.js`) on Patient Profile.
+- **Intelligent Clarification & Self-Correction**: Handles missing fields, `"BP not taken"`, partial BP corrections, two-name disambiguation, and spoken corrections (`"BP 150 by 100... nahi 130 by 90 tha"`).
 - **Deterministic Risk Engine**: Evaluates `data/rules.json` into `RED`, `YELLOW`, `GREEN`, or `INCOMPLETE` (never uses an LLM for medical decisions).
-- **Patient Management**: Unique patient IDs (`P-XXXXXX`), duplicate-name disambiguation, BP & symptom history.
-- **Follow-up & Referral Management**: Automatic follow-up scheduling, task completion/rescheduling, referral preview, GPS Google Maps link, and declined-referral logging.
-- **Installable Offline-First PWA**: Service Worker (`sw.js`), IndexedDB queue (`idb.js`), browser-side fallback parser (`parser.js`), and idempotent sync.
+- **Privacy, Consent, Optional Auth & Analytics**: Verbal patient consent recording, audit logs, optional PBKDF2/HMAC/CSRF RBAC (`ASHA_AUTH_REQUIRED=1`), 50-sentence NLU benchmark (`GET /api/analytics/benchmark`), and CSV/JSON export. See [`PRIVACY_AND_SECURITY.md`](PRIVACY_AND_SECURITY.md), [`IMPACT_EVALUATION.md`](IMPACT_EVALUATION.md), and [`OFFLINE_SPEECH_SETUP.md`](OFFLINE_SPEECH_SETUP.md).
+- **Installable Offline-First PWA**: Service Worker (`sw.js` `asha-talk-shell-v5`), IndexedDB queue (`idb.js`), browser-side fallback parser (`parser.js`), and idempotent sync.
 
 ## Technology Stack
 - **Backend**: Python 3.10+ standard library (`http.server`, `sqlite3`, `json`, `urllib`). Zero `pip install` dependencies.

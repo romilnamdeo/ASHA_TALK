@@ -446,3 +446,13 @@ label.field-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 14
   .main-wrap { padding-bottom: 24px; }
   .kpi-grid { grid-template-columns: repeat(4, 1fr); }
 }
+
+.cmd-help-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+.cmd-help-panel { margin-top: 10px; }
+.cmd-help-list { margin: 6px 0 0; padding-left: 18px; columns: 1; }
+@media (min-width: 640px) { .cmd-help-list { columns: 2; } }
+.consent-row { margin: 10px 0; font-size: 14px; color: var(--fg); }
+.bp-chart-wrap { margin: 12px 0; overflow-x: auto; max-width: 100%; }
+.bp-chart-wrap svg { max-width: 100%; height: auto; display: block; }
+#briefing-card { border-left: 4px solid var(--primary); }
+#briefing-links { margin-top: 10px; }

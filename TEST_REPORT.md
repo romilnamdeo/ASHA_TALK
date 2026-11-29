@@ -5,15 +5,17 @@
 **Last updated:** 2026-11-29  
 **Test environment:** Windows 11, Python 3.14.10, Node.js v24.19.0, Google Chrome 158.0.8127.89 (Headless & CDP)  
 **Latest Regression Run (2026-11-29, against live Docker container `asha-bol-r2-app-1`):**
-- `python -m unittest discover -s tests -v`: **16 / 16 PASS**
-- `python -u tests/comprehensive_audit.py`: **155 / 155 PASS**
+- `python tests/test_all.py`: **16 / 16 PASS**
+- `python tests/comprehensive_audit.py`: **155 / 155 PASS**
 - `node tests/frontend_flow.js 8000`: **11 / 11 PASS**
-- `node tests/browser_automation_audit.js`: **55 / 55 PASS** (Service Worker `asha-talk-shell-v3`, `/i18n.js`, PWA, IndexedDB, offline sync, `375px` mobile)
-- `node tests/ui_features_audit.js`: **20 / 20 PASS** (Voice Visit state pills, symptom checkboxes, Hindi validation, tablet `800px`, patient filters/timeline, launcher checks, 0 console exceptions)
-- `node tests/multilingual_voice_audit.js`: **39 / 39 PASS** (English/Hindi/Hinglish/Marathi UI translation, language persistence, unsaved draft preservation, clarification, spoken correction, referral workflow, `320px`/`375px`/`412px`/`768px` responsiveness, 9 screenshots)
+- `node tests/browser_automation_audit.js`: **57 / 57 PASS** (Service Worker `asha-talk-shell-v5`, `/commands.js`, `/charts.js`, PWA, IndexedDB, offline sync, `375px` mobile)
+- `node tests/ui_features_audit.js`: **20 / 20 PASS** (Voice Visit state pills, symptom checkboxes, Hindi validation, tablet `800px`, patient filters/timeline/BP SVG chart, launcher checks, 0 console exceptions)
+- `node tests/multilingual_voice_audit.js`: **49 / 49 PASS** (English/Hindi/Hinglish/Bengali/Gujarati/Marathi UI translation, language persistence, unsaved draft preservation, clarification, spoken correction, referral workflow, `320px`/`375px`/`412px`/`768px` responsiveness)
 - `python tests/docker_verification_audit.py`: **45 / 45 PASS** (Docker restart, `down` + `up -d` volume persistence, env vars, logs)
-- `python tests/test_restart_persistence.py`: **5 / 5 PASS**
-- **GRAND TOTAL:** **346 / 346 PASS (0 FAIL)**
+- `python tests/nextgen_features_audit.py`: **34 / 34 PASS** (negated/unknown/past symptoms, partial BP, candidate names, `verify_evidence`, Bengali & Gujarati NLU/readback, Daily Briefing counts, 50-sentence benchmark `100% dev / 100% heldout`, CSV export, STT `501` fallback, consent, audit, PBKDF2/HMAC/CSRF auth)
+- **GRAND TOTAL:** **387 / 387 PASS (0 FAIL)**
+
+*Note: `tests/test_restart_persistence.py` checks local `backend/asha.db` directly and is intended for native Windows Python server mode; Docker SQLite volume persistence is verified by `tests/docker_verification_audit.py` (45/45 PASS). Live microphone audio recognition (WER) requires real human speech & microphone hardware.*
 **Deployment Modes Tested:**
 1. **Docker Container Deployment** (`docker compose up --build` -> `http://localhost:8000`)
 2. **Windows Native Server** (`start.bat` / `python backend/server.py` -> `http://localhost:8000`)

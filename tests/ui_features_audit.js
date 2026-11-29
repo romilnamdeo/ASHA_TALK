@@ -132,7 +132,7 @@ async function main() {
     await cdp.evalJS("document.querySelector('[data-view-pid]')?.click()");
     await sleep(400);
     const profHtml = await cdp.evalJS("document.getElementById('patient-profile').innerHTML");
-    ok('Patient profile renders Patient Timeline', profHtml.includes('Patient Timeline'));
+    ok('Patient profile renders Patient Timeline & BP SVG chart', profHtml.includes('Patient Timeline') && profHtml.includes('<svg'));
     await cdp.screenshot(path.join(SCREENSHOT_DIR, 'desktop_1280px_patients.png'));
     ok('Captured desktop_1280px_patients.png', fs.existsSync(path.join(SCREENSHOT_DIR, 'desktop_1280px_patients.png')));
 
@@ -146,7 +146,7 @@ async function main() {
     await cdp.evalJS("document.querySelector('[data-nav=\"settings\"]').click()");
     await sleep(300);
     const settingsHtml = await cdp.evalJS("document.getElementById('sec-settings').innerHTML");
-    ok('Settings shows honest Bengali/Gujarati status', settingsHtml.includes('Not yet supported in parser'));
+    ok('Settings shows Bengali/Gujarati supported status', settingsHtml.includes('Bengali (bn-IN)') && settingsHtml.includes('Gujarati (gu-IN)') && settingsHtml.includes('Supported &amp; tested'));
     ok('Zero uncaught browser console exceptions', cdp.errs.length === 0, `errs=${cdp.errs.length}`);
 
     console.log('\n--- 5. Docker One-Click Launchers ---');

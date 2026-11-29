@@ -146,6 +146,60 @@ CREATE TABLE IF NOT EXISTS sync_metadata (
     visit_id INTEGER REFERENCES visits(id) ON DELETE SET NULL,
     synced_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS analytics_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    input_mode TEXT,
+    duration_ms INTEGER,
+    clarifications INTEGER DEFAULT 0,
+    corrections INTEGER DEFAULT 0,
+    failures INTEGER DEFAULT 0,
+    latency_ms INTEGER,
+    language TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    role TEXT NOT NULL DEFAULT 'asha',
+    display_name TEXT,
+    password_hash TEXT NOT NULL,
+    active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT UNIQUE NOT NULL,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    csrf_token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id TEXT NOT NULL,
+    user_role TEXT,
+    action TEXT NOT NULL,
+    record_type TEXT,
+    record_id TEXT,
+    result TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS patient_consents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    patient_id INTEGER REFERENCES patients(id) ON DELETE CASCADE,
+    patient_name TEXT,
+    consent_given INTEGER NOT NULL DEFAULT 1,
+    processing_mode TEXT DEFAULT 'local_parser',
+    withdrawn INTEGER NOT NULL DEFAULT 0,
+    recorded_by TEXT,
+    recorded_at TEXT NOT NULL
+);
 """
 
 
@@ -183,6 +237,10 @@ def _migrate(c):
     existing_refs = {r["name"] for r in c.execute("PRAGMA table_info(referrals)")}
     if "patient_id" not in existing_refs:
         c.execute("ALTER TABLE referrals ADD COLUMN patient_id INTEGER")
+
+    existing_patients = {r["name"] for r in c.execute("PRAGMA table_info(patients)")}
+    if "assigned_worker" not in existing_patients:
+        c.execute("ALTER TABLE patients ADD COLUMN assigned_worker TEXT")
 
 
 def init():

@@ -7,13 +7,19 @@ import os
 import re
 import sys
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import analytics
+import audit
+import auth
+import consent
 import db
 import llm
 import referral
+import speech_provider
 import visit_parser as vp
 from risk import DISCLAIMER, REVIEW_STATUS, RULE_VERSION, RULES, SYMPTOM_CODES, check_risk
 
@@ -55,12 +61,77 @@ SYM_MR = {
     "pallor": "फिकटपणा",
 }
 
+SYM_BN = {
+    "swelling": "পা ফোলা",
+    "headache": "মাথাব্যথা",
+    "severe_headache": "প্রচণ্ড মাথাব্যথা",
+    "blurred_vision": "ঝাপসা দেখা",
+    "bleeding": "রক্তপাত",
+    "fever": "জ্বর",
+    "convulsions": "খিঁচুনি",
+    "reduced_baby_movement": "বাচ্চার নড়াচড়া কম",
+    "severe_abdominal_pain": "তীব্র পেট ব্যথা",
+    "water_break": "জল ভাঙা",
+    "breathlessness": "শ্বাসকষ্ট",
+    "pallor": "ফ্যাকাশে ভাব",
+}
+
+SYM_GU = {
+    "swelling": "સોજો",
+    "headache": "માથાનો દુખાવો",
+    "severe_headache": "તીવ્ર માથાનો દુખાવો",
+    "blurred_vision": "ઝાંખું દેખાવું",
+    "bleeding": "રક્તસ્ત્રાવ",
+    "fever": "તાવ",
+    "convulsions": "આંચકી",
+    "reduced_baby_movement": "બાળકનું હલનચલન ઓછું",
+    "severe_abdominal_pain": "પેટમાં તીવ્ર દુખાવો",
+    "water_break": "પાણી નીકળવું",
+    "breathlessness": "શ્વાસ ચઢવો",
+    "pallor": "ફીક્કાશ",
+}
+
 QUESTIONS = {
-    "name": ("महिला का नाम क्या है?", "What is the patient's name?", "Mahila ka naam kya hai?", "रुग्णाचे नाव काय आहे?"),
-    "pregnancy_month": ("कितने महीने की गर्भवती हैं?", "How many months pregnant?", "Kitne mahine ki pregnant hain?", "गर्भारपणाचा कितवा महिना सुरू आहे?"),
-    "bp": ("बीपी कितना था? ऊपर वाला और नीचे वाला बोलें, या 'नहीं लिया' बोलें।", "What was the BP? Say both numbers, or say 'not taken'.", "BP kitna tha? Dono number bolein ya 'nahi liya' bolein.", "बीपी किती होता? दोन्ही आकडे सांगा किंवा 'मोजले नाही' म्हणा."),
-    "bp_invalid": ("बीपी ठीक से समझ नहीं आया (60-260 / 30-160 से बाहर या नीचे वाला बड़ा)। फिर से बोलें, जैसे 140 बाय 90।", "BP looks out of range or diastolic >= systolic. Please re-enter, e.g. 140 by 90.", "BP theek se samajh nahi aaya. Phir se bolein, jaise 140 by 90.", "बीपी नीट समजला नाही. कृपया पुन्हा सांगा, जसे 140 बाय 90."),
-    "month_invalid": ("महीना 1 से 9 के बीच बोलें।", "Please say a pregnancy month from 1 to 9.", "Mahina 1 se 9 ke beech bolein.", "महिना 1 ते 9 मध्ये सांगा."),
+    "name": (
+        "महिला का नाम क्या है?",
+        "What is the patient's name?",
+        "Mahila ka naam kya hai?",
+        "रुग्णाचे नाव काय आहे?",
+        "রোগীর নাম কী?",
+        "દર્દીનું નામ શું છે?",
+    ),
+    "pregnancy_month": (
+        "कितने महीने की गर्भवती हैं?",
+        "How many months pregnant?",
+        "Kitne mahine ki pregnant hain?",
+        "गर्भारपणाचा कितवा महिना सुरू आहे?",
+        "কত মাসের গর্ভবতী?",
+        "ગર્ભાવસ્થાનો કેટલામો મહિનો છે?",
+    ),
+    "bp": (
+        "बीपी कितना था? ऊपर वाला और नीचे वाला बोलें, या 'नहीं लिया' बोलें।",
+        "What was the BP? Say both numbers, or say 'not taken'.",
+        "BP kitna tha? Dono number bolein ya 'nahi liya' bolein.",
+        "बीपी किती होता? दोन्ही आकडे सांगा किंवा 'मोजले नाही' म्हणा.",
+        "বিপি কত ছিল? দুটো সংখ্যা বলুন বা 'মাপা হয়নি' বলুন।",
+        "બીપી કેટલું હતું? બંને આંકડા બોલો અથવા 'માપ્યું નથી' કહો.",
+    ),
+    "bp_invalid": (
+        "बीपी ठीक से समझ नहीं आया (60-260 / 30-160 से बाहर या नीचे वाला बड़ा)। फिर से बोलें, जैसे 140 बाय 90।",
+        "BP looks out of range or diastolic >= systolic. Please re-enter, e.g. 140 by 90.",
+        "BP theek se samajh nahi aaya. Phir se bolein, jaise 140 by 90.",
+        "बीपी नीट समजला नाही. कृपया पुन्हा सांगा, जसे 140 बाय 90.",
+        "বিপি ঠিকমতো বোঝা যায়নি। আবার বলুন, যেমন ১৪০ বাই ৯০।",
+        "બીપી બરાબર સમજાયું નથી. ફરીથી કહો, જેમ કે ૧૪૦ બાય ૯૦.",
+    ),
+    "month_invalid": (
+        "महीना 1 से 9 के बीच बोलें।",
+        "Please say a pregnancy month from 1 to 9.",
+        "Mahina 1 se 9 ke beech bolein.",
+        "महिना 1 ते 9 मध्ये सांगा.",
+        "১ থেকে ৯ মাসের মধ্যে বলুন।",
+        "૧ થી ૯ મહિનાની વચ્ચે કહો.",
+    ),
 }
 
 FIELDS = (
@@ -103,7 +174,7 @@ def extract(text):
         notes.append("bp_changed")
     if llm.key_set():
         try:
-            ai_rec = llm.extract_with_ai(text, SYMPTOM_CODES)
+            ai_rec = llm.verify_evidence(llm.extract_with_ai(text, SYMPTOM_CODES), text)
             if ai_rec.get("correction_details"):
                 notes.append("bp_changed")
             return ai_rec, "AI (Anthropic)", notes
@@ -142,6 +213,8 @@ def readback(rec, notes):
     bp_en = "not recorded" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s/%s" % (rec["bp_systolic"], rec["bp_diastolic"])
     bp_hl = "nahi liya" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s by %s" % (rec["bp_systolic"], rec["bp_diastolic"])
     bp_mr = "मोजले नाही" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s बाय %s" % (rec["bp_systolic"], rec["bp_diastolic"])
+    bp_bn = "মাপা হয়নি" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s বাই %s" % (rec["bp_systolic"], rec["bp_diastolic"])
+    bp_gu = "માપ્યું નથી" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s બાય %s" % (rec["bp_systolic"], rec["bp_diastolic"])
     hi = "%s, %s महीने, बीपी %s, लक्षण: %s। क्या यह सही है?" % (
         rec["name"],
         rec["pregnancy_month"],
@@ -166,12 +239,54 @@ def readback(rec, notes):
         bp_mr,
         ", ".join(SYM_MR.get(s, s) for s in sy) or "काही नाही",
     )
+    bn = "%s, %s মাস, বিপি %s, লক্ষণ: %s। এটি কি সঠিক?" % (
+        rec["name"],
+        rec["pregnancy_month"],
+        bp_bn,
+        ", ".join(SYM_BN.get(s, s) for s in sy) or "কোনোটিই নয়",
+    )
+    gu = "%s, %s મહિના, બીપી %s, લક્ષણો: %s. શું આ સાચું છે?" % (
+        rec["name"],
+        rec["pregnancy_month"],
+        bp_gu,
+        ", ".join(SYM_GU.get(s, s) for s in sy) or "કોઈ નહીં",
+    )
     if "bp_changed" in notes:
         hi = "बीपी दो बार बोला गया, आख़िरी वाला लिया है। " + hi
         en = "BP was said twice; the last one is used. " + en
         hl = "BP do baar bola gaya; aakhri wala liya hai. " + hl
         mr = "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला आहे. " + mr
-    return hi, en, hl, mr
+        bn = "বিপি দুবার বলা হয়েছে; শেষের মান নেওয়া হয়েছে। " + bn
+        gu = "બીપી બે વાર બોલાયું છે; છેલ્લો આંકડો લીધો છે. " + gu
+    return hi, en, hl, mr, bn, gu
+
+
+def api_briefing(lang_code="hi"):
+    d = db.dashboard()
+    st = d["stats"]
+    lk = (lang_code or "hi").split("-")[0].lower()
+    if lang_code == "hinglish":
+        lk = "hinglish"
+    today_n = st["today_count"]
+    urg_n = st["urgent_count"]
+    ov_n = st["overdue_count"]
+    up_n = st["upcoming_count"]
+    ref_n = st["pending_referrals"]
+    done_n = st["completed_count"]
+    texts = {
+        "en": f"Hello. Today you have {today_n} scheduled visits, {urg_n} urgent cases needing review, {ov_n} overdue follow-ups, {up_n} upcoming tasks, {ref_n} pending referrals, and {done_n} completed tasks.",
+        "hi": f"नमस्ते। आज आपकी {today_n} निर्धारित मुलाकातें हैं। {urg_n} तत्काल मामले, {ov_n} बकाया मुलाकातें, {ref_n} लंबित रेफरल और {done_n} पूर्ण कार्य हैं।",
+        "hinglish": f"Namaste. Aaj aapki {today_n} visits hain. {urg_n} patients ko urgent review ki zarurat hai, {ov_n} follow-ups overdue hain, {ref_n} referrals pending hain, aur {done_n} tasks poore ho chuke hain.",
+        "mr": f"नमस्कार. आज तुमच्या {today_n} भेटी आहेत. {urg_n} तातडीचे रुग्ण, {ov_n} थकित भेटी, {ref_n} प्रलंबित संदर्भ आणि {done_n} पूर्ण कामे आहेत.",
+        "bn": f"নমস্কার। আজ আপনার {today_n}টি নির্ধারিত ভিজিট আছে। {urg_n}টি জরুরি কেস, {ov_n}টি বকেয়া ফলো-আপ, {ref_n}টি পেন্ডিং রেফারেল এবং {done_n}টি সম্পন্ন কাজ রয়েছে।",
+        "gu": f"નમસ્તે. આજે તમારી {today_n} મુલાકાતો છે. {urg_n} તાત્કાલિક કેસ, {ov_n} બાકી ફોલો-અપ, {ref_n} પેન્ડિંગ રેફરલ અને {done_n} પૂર્ણ કાર્યો છે.",
+    }
+    return 200, {
+        "today": d["today"],
+        "stats": st,
+        "text": texts.get(lk, texts["hi"]),
+        "texts": texts,
+    }
 
 
 def api_process(b):
@@ -184,14 +299,19 @@ def api_process(b):
     notes, source = [], "built-in parser"
     if draft and answering:
         rec = merge(draft, vp.parse_answer(answering, text))
+        cand_names = []
     else:
         new, source, notes = extract(text)
+        cand_names = new.get("candidate_names") or []
         if draft:
-            if draft.get("name") and not re.search(r"(naam|name|नाम|नाव)", text, re.I):
+            if draft.get("name") and not re.search(r"(naam|name|नाम|नाव|নাম|નામ)", text, re.I):
                 new["name"] = None
             rec = merge(draft, new)
         else:
             rec = merge(empty(), new)
+        for extra_k in ("negated_symptoms", "unknown_symptoms", "past_symptoms"):
+            if new.get(extra_k):
+                rec[extra_k] = new[extra_k]
 
     # Check for duplicate patients with same name if patient_id is not yet selected
     duplicate_patients = []
@@ -208,6 +328,7 @@ def api_process(b):
         "complete": problem is None,
         "next_question": None,
         "duplicate_patients": duplicate_patients,
+        "candidate_names": cand_names,
     }
     if problem:
         key = (
@@ -215,11 +336,18 @@ def api_process(b):
             if problem in ("bp", "bp_invalid")
             else ("pregnancy_month" if problem in ("pregnancy_month", "month_invalid") else "name")
         )
-        hi, en, hl, mr = QUESTIONS[problem]
-        out["next_question"] = {"field": key, "hi": hi, "en": en, "hinglish": hl, "mr": mr}
+        hi, en, hl, mr, bn, gu = QUESTIONS[problem]
+        out["next_question"] = {"field": key, "hi": hi, "en": en, "hinglish": hl, "mr": mr, "bn": bn, "gu": gu}
     else:
         out["risk"] = check_risk(rec)
-        out["readback_hi"], out["readback_en"], out["readback_hinglish"], out["readback_mr"] = readback(rec, notes)
+        (
+            out["readback_hi"],
+            out["readback_en"],
+            out["readback_hinglish"],
+            out["readback_mr"],
+            out["readback_bn"],
+            out["readback_gu"],
+        ) = readback(rec, notes)
     return 200, out
 
 
@@ -331,19 +459,62 @@ def api_config(_b=None):
     }
 
 
+_RATE_BUCKETS = {}
+
+
+def _check_throttle(ip, bucket="general", limit=120, window_s=60):
+    now = time.time()
+    key = (ip or "local", bucket)
+    hits = [ts for ts in _RATE_BUCKETS.get(key, []) if now - ts < window_s]
+    if len(hits) >= limit:
+        _RATE_BUCKETS[key] = hits
+        return False
+    hits.append(now)
+    _RATE_BUCKETS[key] = hits
+    return True
+
+
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, obj=None, raw=None, ctype="application/json"):
+    def _send(self, code, obj=None, raw=None, ctype="application/json", extra_headers=None):
         data = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype + ("; charset=utf-8" if ctype.startswith("text") or ctype == "application/json" else ""))
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
+
+    def _session(self):
+        cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
+        tok = cookies.get("asha_session")
+        if not tok:
+            ah = self.headers.get("Authorization", "")
+            if ah.lower().startswith("bearer "):
+                tok = ah[7:].strip()
+        return auth.get_session(tok), tok
+
+    def _require_auth(self, roles=None, check_csrf=False, always_protect=False):
+        sess, _ = self._session()
+        if not auth.auth_required() and not always_protect:
+            return sess or {"user_id": "demo", "username": "demo", "role": "asha"}, None
+        if not sess:
+            return None, (401, {"error": "authentication required"})
+        if roles and sess["role"] not in roles:
+            return None, (403, {"error": "forbidden for role: " + sess["role"]})
+        if check_csrf:
+            cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
+            if cookies.get("asha_session"):
+                hdr = self.headers.get("X-CSRF-Token", "")
+                if not hdr or hdr != sess["csrf_token"]:
+                    return None, (403, {"error": "invalid or missing CSRF token"})
+        return sess, None
 
     def _body(self):
         try:
@@ -369,14 +540,61 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "app": "ASHA Talk"})
         if u.path == "/api/rules":
             return self._send(200, {"version": RULE_VERSION, "review_status": REVIEW_STATUS, "disclaimer": DISCLAIMER, "rules": RULES, "next_days": NEXT_DAYS})
+        if u.path == "/api/stt/status":
+            return self._send(200, speech_provider.status())
+        if u.path == "/api/auth/status":
+            sess, _ = self._session()
+            return self._send(200, {
+                "auth_required": auth.auth_required(),
+                "authenticated": bool(sess),
+                "user": {"username": sess["username"], "role": sess["role"], "display_name": sess["display_name"]} if sess else None,
+                "csrf_token": sess["csrf_token"] if sess else None,
+            })
+        if u.path == "/api/briefing":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            l = parse_qs(u.query).get("lang", ["hi"])[0]
+            return self._send(*api_briefing(l))
+        if u.path == "/api/analytics":
+            return self._send(200, analytics.summary())
+        if u.path == "/api/analytics/benchmark":
+            return self._send(200, analytics.run_benchmark())
+        if u.path == "/api/analytics/export":
+            fmt = parse_qs(u.query).get("format", ["json"])[0]
+            raw, ctype = analytics.export_report(fmt)
+            return self._send(200, raw=raw.encode("utf-8"), ctype=ctype)
+        if u.path == "/api/audit":
+            sess, err = self._require_auth(roles=("admin", "anm"), always_protect=auth.auth_required())
+            if err:
+                return self._send(*err)
+            return self._send(200, {"logs": audit.recent(50)})
+        if u.path.startswith("/api/consent/"):
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            try:
+                pid = int(u.path.split("/")[3])
+                return self._send(200, {"consents": consent.get_for_patient(pid)})
+            except (ValueError, IndexError):
+                return self._send(400, {"error": "invalid patient id"})
         if u.path == "/api/export":
+            sess, err = self._require_auth(roles=("admin", "anm", "asha"))
+            if err:
+                return self._send(*err)
             return self._send(200, db.export_all())
         if u.path == "/api/patients":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
             qs = parse_qs(u.query)
             q = qs.get("q", [None])[0]
             v = qs.get("village", [None])[0]
             return self._send(200, {"patients": db.find_patients(q, v)})
         if u.path.startswith("/api/patients/"):
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
             try:
                 pid = int(u.path.split("/")[3])
                 prof = db.get_patient_profile(pid)
@@ -384,6 +602,9 @@ class H(BaseHTTPRequestHandler):
             except (ValueError, IndexError):
                 return self._send(400, {"error": "invalid patient id"})
         if u.path == "/api/dashboard":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
             q = parse_qs(u.query).get("today", [None])[0]
             try:
                 t = dt.date.fromisoformat(q) if q else None
@@ -400,6 +621,17 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path).path
+        ip = self.client_address[0] if self.client_address else "local"
+        if u == "/api/auth/login" and not _check_throttle(ip, "login", limit=20, window_s=60):
+            return self._send(429, {"error": "too many login attempts"})
+        if u == "/api/stt":
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > MAX_BODY_BYTES * 5:
+                return self._send(413, {"error": "audio too large"})
+            audio_bytes = self.rfile.read(n) if n > 0 else b""
+            lang_hdr = self.headers.get("X-Language", "hi-IN")
+            return self._send(*speech_provider.transcribe_audio(audio_bytes, lang_hdr))
+
         b = self._body()
         if b.get("__too_large__"):
             self.close_connection = True
@@ -412,41 +644,129 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
 
-        routes = {
-            "/api/classify": lambda x: (200, {"kind": vp.classify_confirmation(x.get("text", ""))}),
-            "/api/process": api_process,
-            "/api/visits": api_save,
-            "/api/referrals": api_referral,
-            "/api/referrals/decline": api_referral_decline,
-            "/api/demo/seed": api_seed,
-        }
+        if u == "/api/auth/register":
+            user, err_msg = auth.register_user(b.get("username"), b.get("password"), b.get("role", "asha"), b.get("display_name"))
+            if err_msg:
+                return self._send(400, {"error": err_msg})
+            audit.log(user["username"], user["role"], "user_register", "user", user["id"], "ok")
+            return self._send(200, {"user": user})
+        if u == "/api/auth/login":
+            res = auth.login(b.get("username"), b.get("password"))
+            if not res:
+                audit.log(b.get("username") or "unknown", "unknown", "login", "session", "", "denied")
+                return self._send(401, {"error": "invalid credentials"})
+            audit.log(res["user"]["username"], res["user"]["role"], "login", "session", res["user"]["id"], "ok")
+            return self._send(
+                200,
+                {"ok": True, "user": res["user"], "csrf_token": res["csrf_token"], "token": res["token"]},
+                extra_headers=[("Set-Cookie", f"asha_session={res['token']}; Path=/; HttpOnly; SameSite=Lax")],
+            )
+        if u == "/api/auth/logout":
+            sess, tok = self._session()
+            if sess:
+                audit.log(sess["username"], sess["role"], "logout", "session", sess["user_id"], "ok")
+            auth.logout(tok)
+            return self._send(200, {"ok": True}, extra_headers=[("Set-Cookie", "asha_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+
+        sess, err = self._require_auth(check_csrf=True)
+        if err:
+            return self._send(*err)
+
         try:
-            if u in routes:
-                return self._send(*routes[u](b))
+            if u == "/api/classify":
+                return self._send(200, {"kind": vp.classify_confirmation(b.get("text", ""))})
+            if u == "/api/process":
+                t0 = time.perf_counter()
+                code, res = api_process(b)
+                lat = round((time.perf_counter() - t0) * 1000, 1)
+                analytics.record_event("process", latency_ms=int(lat), language=b.get("language"))
+                return self._send(code, res)
+            if u == "/api/visits":
+                code, res = api_save(b)
+                if code == 200:
+                    audit.log(sess["username"], sess["role"], "visit_saved", "visit", res.get("visit_id"), "ok")
+                    analytics.record_event(
+                        "visit_saved",
+                        input_mode=b.get("input_mode", "voice" if "parser" in (b.get("source") or "") else "manual"),
+                        duration_ms=b.get("duration_ms"),
+                        clarifications=b.get("clarifications", 0),
+                        corrections=b.get("corrections", 0),
+                        language=b.get("language"),
+                    )
+                return self._send(code, res)
+            if u == "/api/referrals":
+                code, res = api_referral(b)
+                if code == 200:
+                    audit.log(sess["username"], sess["role"], "referral_prepared", "referral", res.get("referral_id"), res.get("status", "pending"))
+                return self._send(code, res)
+            if u == "/api/referrals/decline":
+                code, res = api_referral_decline(b)
+                if code == 200:
+                    audit.log(sess["username"], sess["role"], "referral_declined", "visit", b.get("visit_id"), "declined")
+                return self._send(code, res)
+            if u == "/api/demo/seed":
+                return self._send(*api_seed(b))
+            if u == "/api/analytics/event":
+                analytics.record_event(
+                    b.get("event_type", "ui_event"),
+                    input_mode=b.get("input_mode"),
+                    duration_ms=b.get("duration_ms"),
+                    clarifications=b.get("clarifications", 0),
+                    corrections=b.get("corrections", 0),
+                    failures=b.get("failures", 0),
+                    latency_ms=b.get("latency_ms"),
+                    language=b.get("language"),
+                )
+                return self._send(200, {"ok": True})
+            if u == "/api/consent":
+                cid = consent.record(b.get("patient_id"), b.get("patient_name"), bool(b.get("consent_given", True)), b.get("processing_mode", "local_parser"), sess["username"])
+                audit.log(sess["username"], sess["role"], "consent_recorded", "consent", cid, "ok")
+                return self._send(200, {"consent_id": cid})
+            if u.startswith("/api/consent/") and u.endswith("/withdraw"):
+                cid = int(u.split("/")[3])
+                consent.withdraw(cid)
+                audit.log(sess["username"], sess["role"], "consent_withdrawn", "consent", cid, "ok")
+                return self._send(200, {"ok": True})
             if u == "/api/patients":
                 name = (b.get("name") or "").strip()
                 if not name:
                     return self._send(400, {"error": "patient name required"})
                 p = db.create_patient(name, b.get("village"), b.get("age"), b.get("phone"), b.get("pregnancy_month"))
+                audit.log(sess["username"], sess["role"], "patient_created", "patient", p["id"], "ok")
                 return self._send(200, {"patient": p})
             if u == "/api/demo/reset":
+                if auth.auth_required() and sess["role"] != "admin":
+                    return self._send(403, {"error": "admin role required to reset"})
                 db.reset()
+                audit.log(sess["username"], sess["role"], "demo_reset", "system", "", "ok")
                 return self._send(200, {"reset": True})
             if u.startswith("/api/referrals/") and u.endswith("/ack"):
-                db.set_referral_status(int(u.split("/")[3]), "acknowledged")
+                if auth.auth_required() and sess["role"] not in ("anm", "admin"):
+                    return self._send(403, {"error": "anm or admin role required"})
+                rid = int(u.split("/")[3])
+                db.set_referral_status(rid, "acknowledged")
+                audit.log(sess["username"], sess["role"], "referral_ack", "referral", rid, "ok")
                 return self._send(200, {"ok": True})
             if u.startswith("/api/referrals/") and u.endswith("/complete"):
-                db.set_referral_status(int(u.split("/")[3]), "completed")
+                if auth.auth_required() and sess["role"] not in ("anm", "admin"):
+                    return self._send(403, {"error": "anm or admin role required"})
+                rid = int(u.split("/")[3])
+                db.set_referral_status(rid, "completed")
+                audit.log(sess["username"], sess["role"], "referral_complete", "referral", rid, "ok")
                 return self._send(200, {"ok": True})
             if u.startswith("/api/tasks/") and u.endswith("/done"):
-                db.set_task_status(int(u.split("/")[3]), "done")
+                tid = int(u.split("/")[3])
+                db.set_task_status(tid, "done")
+                audit.log(sess["username"], sess["role"], "task_done", "task", tid, "ok")
                 return self._send(200, {"ok": True})
             if u.startswith("/api/tasks/") and u.endswith("/reschedule"):
                 due = b.get("due_date")
                 if not due:
                     return self._send(400, {"error": "due_date required"})
                 dt.date.fromisoformat(due)
-                db.set_task_status(int(u.split("/")[3]), "open", due_date=due)
+                tid = int(u.split("/")[3])
+                db.set_task_status(tid, "open", due_date=due)
+                audit.log(sess["username"], sess["role"], "task_reschedule", "task", tid, "ok")
                 return self._send(200, {"ok": True})
         except ValueError:
             return self._send(400, {"error": "invalid parameter"})
