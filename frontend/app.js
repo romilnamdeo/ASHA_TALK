@@ -127,20 +127,38 @@
       error: CONV_STATES.ERROR_RECOVERY,
       denied: CONV_STATES.ERROR_RECOVERY
     };
+    var stateLabels = {
+      IDLE: "ready_status",
+      LISTENING: "state_listening",
+      PROCESSING: "state_processing",
+      CLARIFYING: "state_clarifying",
+      WAITING_FOR_VISIT_CONFIRMATION: "state_confirming",
+      PAUSED: "state_paused",
+      COMPLETED: "state_completed",
+      ERROR_RECOVERY: "state_error_recovery"
+    };
     if (stateMap[code]) { S.convState = stateMap[code]; }
     var cb = $("conv-state-badge");
     if (cb) {
       if (S.convState === CONV_STATES.IDLE) { cb.hidden = true; }
-      else { cb.hidden = false; cb.textContent = S.convState; }
+      else {
+        cb.hidden = false;
+        var lblKey = stateLabels[S.convState];
+        cb.textContent = lblKey ? t(lblKey) : S.convState;
+      }
+    }
+    if ($("btn-stop") && !S.listening && code !== "listening") {
+      $("btn-stop").hidden = true;
     }
     var bp = $("btn-pause");
     var bc = $("btn-cancel-visit");
-    var activeConv = S.mode !== "idle" || S.listening || S.paused;
+    var canPause = S.listening || S.paused || (S.mode !== "idle" && code !== "error" && code !== "denied");
+    var canCancel = S.listening || S.paused || Boolean(S.draft) || (S.mode !== "idle" && code !== "error" && code !== "denied");
     if (bp) {
-      bp.hidden = !activeConv;
+      bp.hidden = !canPause;
       bp.textContent = S.paused ? t("btn_resume") : t("btn_pause");
     }
-    if (bc) { bc.hidden = !activeConv; }
+    if (bc) { bc.hidden = !canCancel; }
 
     var el = $("state-pill");
     if (!el) { return; }
@@ -398,7 +416,7 @@
     S.lastQuestion = text;
     speak(text, function () {
       var pillDenied = $("mic-perm-pill") && !$("mic-perm-pill").hidden && $("mic-perm-pill").className.indexOf("err-pill") >= 0;
-      if ($("auto").checked && S.mode !== "idle" && !S.paused && !pillDenied && !S.speaking && S.failCount < 2) {
+      if ($("auto").checked && S.mode !== "idle" && !S.paused && !S.autoBlocked && !pillDenied && !S.speaking && S.failCount < 2) {
         listen(false);
       }
     });
@@ -407,11 +425,13 @@
   /* ---------- voice in ---------- */
   function formatMicError(errCode) {
     var code = errCode || "unknown";
-    if (code === "not-allowed" || code === "service-not-allowed") { return t("mic_denied_status") + " [" + code + "]"; }
-    if (code === "audio-capture") { return "No microphone detected or mic is in use [audio-capture]. Check Windows mic settings or type below."; }
-    if (code === "network") { return "Speech recognition network error [network]. Chrome Web Speech API needs internet access; type below if offline."; }
+    if (code === "not-allowed") { return t("android_mic_help") + " [not-allowed]"; }
+    if (code === "service-not-allowed") { return t("service_not_allowed_msg"); }
+    if (code === "insecure-context") { return "Microphone requires HTTPS or localhost. Open the HTTPS link or type below."; }
+    if (code === "audio-capture") { return "No microphone detected or mic is in use [audio-capture]. Check device mic permissions or type below."; }
+    if (code === "network") { return "Voice recognition could not connect [network]. Please retry or type your answer."; }
     if (code === "language-not-supported") { return "Selected speech language not supported by this browser [" + speechLocale() + "]. Try English/Hindi or type below."; }
-    if (code === "aborted") { return "Speech recognition aborted [aborted]. Tap microphone to retry or type below."; }
+    if (code === "aborted") { return "Speech recognition aborted [aborted]. Tap Retry Microphone or type below."; }
     if (code === "no-speech") { return t("mic_unclear_status") + " [no-speech]"; }
     return t("mic_unclear_status") + " [" + code + "]";
   }
@@ -429,6 +449,14 @@
   }
 
   function listen(fromUser) {
+    if (typeof window !== "undefined" && window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+      DIAG.lastError = "insecure-context";
+      logMicEvent("insecure_context", location.protocol);
+      setVoiceState("error", t("mic_unsupported"));
+      setStatus(formatMicError("insecure-context"));
+      if ($("btn-retry")) { $("btn-retry").hidden = false; }
+      return;
+    }
     if (!SR) {
       if ($("support")) { $("support").hidden = false; }
       DIAG.lastError = "SpeechRecognition unavailable";
@@ -436,6 +464,7 @@
       setVoiceState("error", t("mic_unsupported"));
       return;
     }
+    if (!fromUser && S.autoBlocked) { return; }
     if (S.listening) {
       if (fromUser) { stopListening(); }
       return;
@@ -446,7 +475,10 @@
       S.speaking = false;
     }
     stopMicDiag();
-    if (fromUser) { S.failCount = 0; }
+    if (fromUser) {
+      S.failCount = 0;
+      S.autoBlocked = false;
+    }
 
     var r = new SR();
     S.recObj = r;
@@ -505,6 +537,7 @@
     r.onerror = function (e) {
       hadError = true;
       S.listening = false;
+      S.speaking = false;
       var code = (e && e.error) || "unknown";
       DIAG.state = "error";
       DIAG.lastError = code;
@@ -512,9 +545,11 @@
       S.failCount += 1;
       $("mic").classList.remove("rec");
       if ($("btn-stop")) { $("btn-stop").hidden = true; }
+      if ($("btn-retry")) { $("btn-retry").hidden = false; }
 
       if (code === "not-allowed" || code === "service-not-allowed") {
-        if (S.mode === "idle") { setVoiceState("denied", t("mic_denied")); }
+        S.autoBlocked = true;
+        setVoiceState("denied", t("mic_denied"));
         if ($("mic-perm-pill")) {
           $("mic-perm-pill").hidden = false;
           $("mic-perm-pill").className = "pill err-pill";
@@ -526,9 +561,9 @@
         var msg = formatMicError(code);
         setVoiceState("error", msg);
         setStatus(S.failCount >= 2 ? t("mic_twice_status") + " [" + code + "]" : msg);
-        if ($("btn-retry")) { $("btn-retry").hidden = false; }
         if (S.failCount >= 2) { $("typed").focus(); }
       }
+      updateMicDiagUI();
     };
     r.onend = function () {
       S.listening = false;

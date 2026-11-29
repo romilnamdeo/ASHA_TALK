@@ -210,7 +210,69 @@ async function main() {
       offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1
     });
 
-    // 7. Manifest scope & Zero uncaught console errors
+    // 7. Regression: Android Chrome "not-allowed" Mic Error UI State & Retry Recovery
+    console.log('\n--- 7. Mobile Mic Permission Denial & Retry Recovery ---');
+    await cdp.evalJS(`(() => {
+      const OrigSR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      window.__origSR = OrigSR;
+      window.SpeechRecognition = function() {
+        return {
+          start() {
+            setTimeout(() => { if (this.onerror) this.onerror({ error: 'not-allowed' }); }, 20);
+          },
+          stop() {}
+        };
+      };
+      window.webkitSpeechRecognition = window.SpeechRecognition;
+    })()`);
+    // Reload or trigger mic click -> since SR is captured at init, test via mocked SR if needed or reload with addScriptToEvaluateOnNewDocument?
+    // Actually SR is captured in app.js closure! Let's verify via Page.addScriptToEvaluateOnNewDocument and reload!
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `window.__micShouldDeny = true;
+        window.SpeechRecognition = function() {
+          return {
+            start() {
+              setTimeout(() => {
+                if (window.__micShouldDeny) {
+                  if (this.onerror) this.onerror({ error: 'not-allowed' });
+                } else {
+                  if (this.onstart) this.onstart();
+                  if (this.onresult) this.onresult({ resultIndex: 0, results: [{ isFinal: true, 0: { transcript: 'Sunita saat mahine ki pregnant hai' } }] });
+                  if (this.onend) this.onend();
+                }
+              }, 20);
+            },
+            stop() { if (this.onend) this.onend(); }
+          };
+        };
+        window.webkitSpeechRecognition = window.SpeechRecognition;`
+    });
+    await cdp.send('Page.reload');
+    await sleep(1000);
+    await cdp.evalJS("document.getElementById('lang').value='hi-IN'; document.getElementById('lang').dispatchEvent(new Event('change')); document.getElementById('mic').click();");
+    await sleep(250);
+    const errState = await cdp.evalJS(`(() => ({
+      stopHidden: document.getElementById('btn-stop').hidden,
+      pauseHidden: document.getElementById('btn-pause').hidden,
+      retryVisible: !document.getElementById('btn-retry').hidden,
+      badgeText: document.getElementById('conv-state-badge').textContent,
+      statusText: document.getElementById('status').textContent,
+      listening: window.__asha.S.listening,
+      speaking: window.__asha.S.speaking
+    }))()`);
+    ok('not-allowed hides Stop Recording and Pause buttons', errState.stopHidden === true && errState.pauseHidden === true, JSON.stringify(errState));
+    ok('not-allowed shows Retry Microphone button', errState.retryVisible === true);
+    ok('ERROR_RECOVERY badge is translated (not raw ERROR_RECOVERY)', !errState.badgeText.includes('ERROR_RECOVERY') && errState.badgeText.length > 0, errState.badgeText);
+    ok('not-allowed resets listening & speaking states', errState.listening === false && errState.speaking === false);
+    ok('not-allowed shows Android Chrome permission guidance', errState.statusText.includes('not-allowed') && errState.statusText.includes('Android Chrome'));
+
+    // Restore permission and click Retry Microphone
+    await cdp.evalJS("window.__micShouldDeny = false; document.getElementById('btn-retry').click();");
+    await sleep(250);
+    const retriedOk = await cdp.evalJS("window.__asha.S.failCount === 0");
+    ok('Retry Microphone succeeds after permission restored', retriedOk === true);
+
+    // 8. Manifest scope & Zero uncaught console errors
     const man = await cdp.evalJS("fetch('/manifest.json').then(r=>r.json())");
     ok('PWA manifest has scope="/" and maskable icon', man.scope === '/' && man.icons && man.icons[0].purpose.includes('maskable'));
     ok('Zero uncaught mobile console exceptions', cdp.errs.length === 0, `errs=${cdp.errs.length}`);

@@ -1276,7 +1276,17 @@
       lbl_state: "State",
       lbl_house_no: "House No.",
       lbl_worker_id: "ASHA ID (optional)",
-      btn_save_worker: "💾 Save Worker Profile"
+      btn_save_worker: "💾 Save Worker Profile",
+      btn_retry: "🔁 Retry Microphone",
+      state_error_recovery: "Mic Error — Type or Retry",
+      state_listening: "Listening",
+      state_processing: "Processing",
+      state_clarifying: "Clarifying",
+      state_confirming: "Confirming",
+      state_paused: "Paused",
+      state_completed: "Saved",
+      android_mic_help: "On Android Chrome: tap the lock/settings icon in the address bar → Permissions → Microphone → Allow, then tap Retry Microphone. You can also type below.",
+      service_not_allowed_msg: "Speech recognition service is blocked or unavailable on this device/browser [service-not-allowed]. Please type below."
     },
     hi: {
       sync_btn: "🔄 सिंक बाकी: {n}",
@@ -1294,7 +1304,17 @@
       lbl_state: "राज्य",
       lbl_house_no: "मकान नंबर",
       lbl_worker_id: "आशा आईडी (वैकल्पिक)",
-      btn_save_worker: "💾 आशा प्रोफ़ाइल सहेजें"
+      btn_save_worker: "💾 आशा प्रोफ़ाइल सहेजें",
+      btn_retry: "🔁 माइक फिर से आज़माएँ",
+      state_error_recovery: "माइक त्रुटि — लिखें या पुनः प्रयास करें",
+      state_listening: "सुन रहे हैं",
+      state_processing: "प्रक्रिया जारी",
+      state_clarifying: "स्पष्टीकरण",
+      state_confirming: "पुष्टि",
+      state_paused: "रुका हुआ",
+      state_completed: "सहेजा गया",
+      android_mic_help: "Android Chrome में: ऊपर एड्रेस बार के लॉक/सेटिंग आइकन पर टैप करें → Permissions → Microphone → Allow चुनें, फिर 'माइक फिर से आज़माएँ' दबाएँ। या नीचे टाइप करें।",
+      service_not_allowed_msg: "इस डिवाइस या ब्राउज़र पर वॉइस सेवा प्रतिबंधित है [service-not-allowed]। कृपया नीचे टाइप करें।"
     },
     hinglish: {
       sync_btn: "🔄 Pending Sync: {n}",
@@ -1312,7 +1332,17 @@
       lbl_state: "State",
       lbl_house_no: "House No.",
       lbl_worker_id: "ASHA ID (optional)",
-      btn_save_worker: "💾 Save Worker Profile"
+      btn_save_worker: "💾 Save Worker Profile",
+      btn_retry: "🔁 Retry Microphone",
+      state_error_recovery: "Mic Error — Type or Retry",
+      state_listening: "Listening",
+      state_processing: "Processing",
+      state_clarifying: "Clarifying",
+      state_confirming: "Confirming",
+      state_paused: "Paused",
+      state_completed: "Saved",
+      android_mic_help: "On Android Chrome: tap the lock/settings icon in the address bar → Permissions → Microphone → Allow, then tap Retry Microphone. You can also type below.",
+      service_not_allowed_msg: "Speech recognition service is blocked or unavailable on this device/browser [service-not-allowed]. Please type below."
     },
     mr: {
       sync_btn: "🔄 सिंक बाकी: {n}",
@@ -1330,7 +1360,17 @@
       lbl_state: "राज्य",
       lbl_house_no: "घर क्रमांक",
       lbl_worker_id: "आशा आयडी (ऐच्छिक)",
-      btn_save_worker: "💾 आशा प्रोफाइल जतन करा"
+      btn_save_worker: "💾 आशा प्रोफाइल जतन करा",
+      btn_retry: "🔁 माईक पुन्हा प्रयत्न करा",
+      state_error_recovery: "माईक त्रुटी — टाइप करा किंवा पुन्हा प्रयत्न करा",
+      state_listening: "ऐकत आहे",
+      state_processing: "प्रक्रिया सुरू",
+      state_clarifying: "स्पष्टीकरण",
+      state_confirming: "खात्री करा",
+      state_paused: "थांबवले",
+      state_completed: "जतन केले",
+      android_mic_help: "Android Chrome मध्ये: अ‍ॅड्रेस बारमधील लॉक/सेटिंग आयकॉनवर टॅप करा → Permissions → Microphone → Allow निवडा आणि पुन्हा प्रयत्न करा. खाली टाइपही करू शकता.",
+      service_not_allowed_msg: "या ब्राउझरवर व्हॉइस सेवा प्रतिबंधित आहे [service-not-allowed]. कृपया खाली टाइप करा."
     },
     bn: {
       sync_btn: "🔄 সিঙ্ক বাকি: {n}",
@@ -1348,7 +1388,17 @@
       lbl_state: "রাজ্য",
       lbl_house_no: "বাড়ি নম্বর",
       lbl_worker_id: "আশা আইডি (ঐচ্ছিক)",
-      btn_save_worker: "💾 আশা প্রোফাইল সংরক্ষণ"
+      btn_save_worker: "💾 আশা প্রোফাইল সংরক্ষণ",
+      btn_retry: "🔁 আবার মাইক চেষ্টা করুন",
+      state_error_recovery: "মাইক ত্রুটি — টাইপ বা পুনরায় চেষ্টা করুন",
+      state_listening: "শুনছি",
+      state_processing: "প্রক্রিয়া চলছে",
+      state_clarifying: "প্রশ্ন",
+      state_confirming: "নিশ্চিত করুন",
+      state_paused: "থামানো",
+      state_completed: "সংরক্ষিত",
+      android_mic_help: "Android Chrome-এ: অ্যাড্রেস বারের লক/সেটিংস আইকনে ট্যাপ করুন → Permissions → Microphone → Allow দিন এবং আবার চেষ্টা করুন। নিচে টাইপও করতে পারেন।",
+      service_not_allowed_msg: "এই ডিভাইস বা ব্রাউজারে ভয়েস পরিষেবা সীমাবদ্ধ [service-not-allowed]। অনুগ্রহ করে নিচে টাইপ করুন।"
     },
     gu: {
       sync_btn: "🔄 સિંક બાકી: {n}",
@@ -1366,7 +1416,17 @@
       lbl_state: "રાજ્ય",
       lbl_house_no: "ઘર નંબર",
       lbl_worker_id: "આશા આઈડી (વૈકલ્પિક)",
-      btn_save_worker: "💾 આશા પ્રોફાઇલ સાચવો"
+      btn_save_worker: "💾 આશા પ્રોફાઇલ સાચવો",
+      btn_retry: "🔁 માઇક ફરી પ્રયાસ કરો",
+      state_error_recovery: "માઇક ભૂલ — ટાઇપ કરો અથવા ફરી પ્રયાસ કરો",
+      state_listening: "સાંભળી રહ્યા છીએ",
+      state_processing: "પ્રક્રિયા ચાલુ",
+      state_clarifying: "સ્પષ્ટતા",
+      state_confirming: "પુષ્ટિ કરો",
+      state_paused: "રોકાયેલ",
+      state_completed: "સાચવેલ",
+      android_mic_help: "Android Chrome માં: એડ્રેસ બારના લૉક/સેટિંગ્સ આઇકોન પર ટૅપ કરો → Permissions → Microphone → Allow પસંદ કરો અને ફરી પ્રયાસ કરો. નીચે ટાઇપ પણ કરી શકો છો.",
+      service_not_allowed_msg: "આ ઉપકરણ/બ્રાઉઝર પર વૉઇસ સેવા પ્રતિબંધિત છે [service-not-allowed]. કૃપા કરીને નીચે ટાઇપ કરો."
     }
   };
   Object.keys(P0_KEYS).forEach(function (lk) {
