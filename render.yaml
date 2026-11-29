@@ -3,6 +3,7 @@ services:
     name: asha-talk
     runtime: docker
     plan: free
+    autoDeployTrigger: commit
     healthCheckPath: /healthz
     envVars:
       - key: PORT
