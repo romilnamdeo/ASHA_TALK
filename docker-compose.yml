@@ -1,0 +1,17 @@
+# Start with:  docker compose up --build   then open http://localhost:8000
+# Works WITHOUT a .env file: every key below defaults to empty and the app shows "key not set".
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-5-5}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - asha_data:/data
+    restart: unless-stopped
+volumes:
+  asha_data:

@@ -1,0 +1,97 @@
+# ASHA Talk — Development Progress
+
+> **Prototype disclaimer:** Demonstration only. Fictional patient data. Not for clinical use.
+
+**Status: COMPLETE, POLISHED & VERIFIED — Hackathon Ready 🏆**  
+**Last updated:** 2026-11-29  
+
+### Phase 6 — UI/UX Polish & Product Refinements (2026-11-29)
+- [x] Upgraded healthcare design system (`frontend/style.css`): warm off-white surface (`#f8faf9`), subtle card elevation, accessible deep teal (`#0f766e`), tablet (`640px+`) & mobile (`375px`) responsive grids.
+- [x] Redesigned Voice Visit screen (`frontend/index.html`, `frontend/app.js`): added `#mic-perm-pill` permission status, `#state-pill` explicit workflow state indicator, Repeat Question (`#btn-repeat-q`), Speak Again (`#btn-speak-again`), and manual symptom checkboxes (`#edit-symptoms`) with range validation.
+- [x] Improved Dashboard & Patients: 4 quick-action buttons, enriched `recent_visits` SQL query in `backend/db.py`, risk & follow-up filters (`#p-filter-risk`, `#p-filter-fu`), and chronological Patient Timeline in `viewPatient()`.
+- [x] Improved Follow-ups, Referrals & Settings: added follow-up search/priority filter + View Patient jump button, referral status filter + honest delivery labels, synced Settings language & TTS playback speed controls, and honest Language Availability Matrix (not claiming Bengali/Gujarati work when not in parser).
+- [x] Post-polish regression suite passed on 2026-11-29: 16 unit + 155 API + 11 frontend flow + 54 Chrome CDP browser tests + 0 console exceptions.
+**Environment:** Windows 11, Docker Desktop 4.100.1, Docker Compose v5.7.1, Python 3.14.10, Node.js v24.19.0, Google Chrome 158 (Headless CDP)
+
+---
+
+## Completed Tasks
+
+### Phase 1 — Architecture & Backend
+- [x] Renamed project: **ASHA Talk – AI-Powered Voice-First Maternal Healthcare Assistant**
+- [x] `backend/server.py` — full REST API with 7 GET + 13 POST endpoints, 1 MB body limit, path traversal block, `client_id` idempotency, environment variable pass-through
+- [x] `backend/db.py` — 12-table relational SQLite schema (`/data/asha.db` in Docker, `backend/asha.db` in native) with non-destructive migrations, patient search/profile, duplicate prevention, `export_all()`
+- [x] `backend/visit_parser.py` — spoken number conversion (Hindi/Hinglish/Marathi/English), `severe_headache` vs `headache` distinction, Marathi vocabulary, `is_bp_not_taken()`
+- [x] `backend/risk.py` — 4-state engine (red/yellow/green/incomplete), never downgrades red/yellow for missing fields, `RULE_VERSION`, `DISCLAIMER`
+- [x] `backend/llm.py` — prompt-injection-hardened AI schema, full output validation, Anthropic API key optional
+- [x] `backend/referral.py` — `send_with_status()` returning `(str, bool)`, `send()` returning `str`, referral decline recording
+- [x] `data/rules.json` — 10 rules including R8 (severe_headache → RED), R10 (pallor/breathlessness → yellow), version/review_status fields
+- [x] `data/followup.json` — added `"incomplete": 3` days
+
+### Phase 2 — Frontend & PWA
+- [x] `frontend/index.html` — 7-section single-page app (Voice Visit, Dashboard, Patients, Risk Alerts, Follow-ups, Referrals, Settings), desktop sidebar (`#sidebar`), mobile bottom-nav (`#bottom-nav`), clinical disclaimer bar, edit form, demo chips, discard/readback buttons, duplicate patient picker
+- [x] `frontend/style.css` — teal healthcare theme (`--primary: #0f766e`), mobile-first responsive, desktop sidebar at 768px+, KPI grid, risk distribution bars, all UI states
+- [x] `frontend/app.js` — full 7-section controller, voice in/out, IndexedDB offline queue, local fallback parser, duplicate patient picker, edit form, task reschedule/done, referral ack/complete/decline, patient profile, export, programmatic sync and net render hooks
+- [x] `frontend/idb.js` — IndexedDB wrapper (`AshaIDB`) with stores `pending_visits` and `meta` + localStorage fallback
+- [x] `frontend/parser.js` — browser-side offline parser mirroring backend, including Marathi `महिन्यांची` month extraction
+- [x] `frontend/sw.js` — Service Worker caching all 7 shell URLs with cache fallback for offline operation
+- [x] `frontend/manifest.json` — PWA manifest (name, display: standalone, theme_color: #0f766e, icons, start_url: /)
+- [x] `frontend/icon.svg` — custom teal microphone + medical cross SVG icon
+
+### Phase 3 — End-to-End Automated Audits
+- [x] `tests/test_all.py` — 16 unit tests covering all backend modules
+- [x] `tests/sentences.json` — 24 multilingual test cases (Hindi, Hinglish, Marathi, English)
+- [x] `tests/frontend_flow.js` — 11 integration tests verifying UI transitions, clarify flow, readback, referral preview
+- [x] `tests/comprehensive_audit.py` — 155-assertion automated audit covering all endpoints, multilingual extraction, clarification, self-correction, duplicate dedup, CRUD, security
+- [x] `tests/browser_automation_audit.js` — 54 real Google Chrome CDP tests covering:
+  - **H5**: Service Worker registration, activation, scope, cache storage verification
+  - **H6**: PWA manifest validation and installability criteria
+  - **H7**: IndexedDB persistence, read/write, drafts, persistence across reloads
+  - **H8**: Offline network emulation, offline caching, offline record creation, online reconnection and sync
+  - **H9**: 375px mobile viewport responsiveness, no horizontal overflow, touch targets >= 48px, screenshot capture
+  - **H10**: Windows startup script (`start.bat`) and database persistence across restarts
+- [x] `tests/docker_verification_audit.py` — 45 automated Docker deployment tests:
+  - Container build and startup with zero pip dependencies
+  - Frontend asset delivery through Docker
+  - Backend API execution and database operations
+  - SQLite volume persistence across container restart (`docker compose restart app`)
+  - SQLite volume persistence across container destruction & recreation (`docker compose down` -> `up -d`)
+  - Environment variable overrides (`PORT`, `LLM_MODEL`, API keys)
+  - Complete voice-to-referral workflow inside Docker
+  - Container log inspection (0 errors, 0 tracebacks)
+
+### Phase 4 — Windows & Docker Deployment
+- [x] `docker-compose.yml` & `Dockerfile` — tested and verified with Docker Desktop 4.100.1
+- [x] `start.bat` — Windows startup script with Python verification, automated browser launch (`start http://localhost:8000`), and server launch
+
+### Phase 5 — Documentation
+- [x] `README.md` — Docker startup instructions, architecture, feature overview, testing instructions
+- [x] `ARCHITECTURE.md` — component architecture diagram, data flow, offline queue architecture, Docker volume mapping
+- [x] `API_DOCUMENTATION.md` — 20 REST API endpoints with request/response schemas
+- [x] `TEST_REPORT.md` — 286/286 automated pass rate across Docker & native environments
+- [x] `docs/DEMO_VIDEO_SCRIPT.md` — 5-minute hackathon demo video script
+- [x] `docs/SUBMISSION_CHECKLIST.md` — pre-submission checklist
+
+---
+
+## Final Automated Test Results
+
+| Test Suite | Environment | Pass / Total |
+|---|---|---|
+| `python -m unittest discover -s tests -v` | Python unittest | **16 / 16** ✅ |
+| `node tests/frontend_flow.js 8000` | Fake DOM integration test | **11 / 11** ✅ |
+| `python tests/comprehensive_audit.py` | Live Docker Container | **155 / 155** ✅ |
+| `node tests/browser_automation_audit.js` | Headless Chrome CDP + Docker | **54 / 54** ✅ |
+| `python tests/test_restart_persistence.py` | Direct SQLite & API check | **5 / 5** ✅ |
+| `python tests/docker_verification_audit.py` | Docker Compose Lifecycle & Volume | **45 / 45** ✅ |
+| **GRAND TOTAL** | | **286 / 286 (100%)** ✅ |
+
+---
+
+## Remaining User Tests (Physical Hardware Only)
+
+See `TEST_REPORT.md` Section 4 for the concise manual checklist:
+- **H1**: Microphone permission dialog in real browser
+- **H2**: Speak Hindi voice input into microphone
+- **H3**: Speak Marathi voice input into microphone
+- **H4**: Listen to speech synthesis readback through audio speakers

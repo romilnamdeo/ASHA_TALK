@@ -1,0 +1,9 @@
+{
+  "_note": "DEMO DEFAULTS ONLY for the next-visit date (days). Not clinically validated. Replace with official MoHFW/NHM ANC schedule before real-world use.",
+  "days_until_next_visit": {
+    "red": 1,
+    "yellow": 7,
+    "green": 30,
+    "incomplete": 3
+  }
+}

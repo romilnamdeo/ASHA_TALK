@@ -1,0 +1,104 @@
+{
+  "_note": "DRAFT danger-sign rules for ASHA Talk prototype. NOT clinically validated. Must be reviewed against official MoHFW/NHM guidelines (MCP card, Safe Motherhood booklet) by a qualified clinician before any real-world use. The app never diagnoses; it only flags configured warning signs for referral.",
+  "version": "2.0-draft",
+  "review_status": "UNREVIEWED PROTOTYPE — REQUIRES CLINICAL VALIDATION",
+  "symptom_codes": [
+    "swelling",
+    "headache",
+    "severe_headache",
+    "blurred_vision",
+    "bleeding",
+    "fever",
+    "convulsions",
+    "reduced_baby_movement",
+    "severe_abdominal_pain",
+    "water_break",
+    "breathlessness",
+    "pallor"
+  ],
+  "rules": [
+    {
+      "id": "R1",
+      "level": "red",
+      "groups": [[{"field": "bp_systolic", "op": ">=", "value": 160}, {"field": "bp_diastolic", "op": ">=", "value": 110}]],
+      "reason_en": "very high blood pressure (>=160/110)",
+      "message_en": "Very high blood pressure. Refer to the hospital today.",
+      "message_hi": "ब्लड प्रेशर बहुत ज़्यादा है। आज ही अस्पताल भेजें।"
+    },
+    {
+      "id": "R2",
+      "level": "red",
+      "groups": [
+        [{"field": "bp_systolic", "op": ">=", "value": 140}, {"field": "bp_diastolic", "op": ">=", "value": 90}],
+        [{"symptom": "headache"}, {"symptom": "severe_headache"}, {"symptom": "blurred_vision"}, {"symptom": "swelling"}]
+      ],
+      "reason_en": "high BP (>=140/90) with warning symptoms",
+      "message_en": "High BP with warning signs. Refer to PHC/ANM today.",
+      "message_hi": "ब्लड प्रेशर ज़्यादा है और ख़तरे के लक्षण हैं। आज ही PHC या ANM के पास भेजें।"
+    },
+    {
+      "id": "R3",
+      "level": "yellow",
+      "groups": [[{"field": "bp_systolic", "op": ">=", "value": 140}, {"field": "bp_diastolic", "op": ">=", "value": 90}]],
+      "reason_en": "high blood pressure (>=140/90)",
+      "message_en": "BP is high. Recheck and consult the ANM/doctor soon.",
+      "message_hi": "ब्लड प्रेशर ज़्यादा है। दोबारा जाँचें और जल्दी ANM या डॉक्टर से मिलवाएँ।"
+    },
+    {
+      "id": "R4",
+      "level": "red",
+      "groups": [[{"symptom": "convulsions"}]],
+      "reason_en": "convulsions",
+      "message_en": "Convulsions are an emergency. Take her to the hospital now.",
+      "message_hi": "दौरे आना इमरजेंसी है। तुरंत अस्पताल ले जाएँ।"
+    },
+    {
+      "id": "R5",
+      "level": "red",
+      "groups": [[{"symptom": "bleeding"}]],
+      "reason_en": "bleeding",
+      "message_en": "Bleeding in pregnancy. Refer to the hospital now.",
+      "message_hi": "गर्भावस्था में ब्लीडिंग है। तुरंत अस्पताल भेजें।"
+    },
+    {
+      "id": "R6",
+      "level": "red",
+      "groups": [[{"symptom": "reduced_baby_movement"}]],
+      "reason_en": "reduced baby movement",
+      "message_en": "Baby is moving less. Refer to PHC today.",
+      "message_hi": "बच्चा कम हिल रहा है। आज ही PHC भेजें।"
+    },
+    {
+      "id": "R7",
+      "level": "red",
+      "groups": [[{"symptom": "severe_abdominal_pain"}, {"symptom": "water_break"}]],
+      "reason_en": "severe abdominal pain or water breaking",
+      "message_en": "Severe pain or water breaking. Refer to the hospital now.",
+      "message_hi": "तेज़ पेट दर्द या पानी की थैली फटी है। तुरंत अस्पताल भेजें।"
+    },
+    {
+      "id": "R8",
+      "level": "red",
+      "groups": [[{"symptom": "severe_headache"}]],
+      "reason_en": "severe headache",
+      "message_en": "Severe headache reported. Refer to PHC/ANM today.",
+      "message_hi": "तेज़ सिर दर्द बताया गया है। आज ही PHC या ANM के पास भेजें।"
+    },
+    {
+      "id": "R9",
+      "level": "yellow",
+      "groups": [[{"symptom": "fever"}]],
+      "reason_en": "fever",
+      "message_en": "Fever. Needs an ANM/doctor check soon.",
+      "message_hi": "बुखार है। जल्दी ANM या डॉक्टर से जाँच करवाएँ।"
+    },
+    {
+      "id": "R10",
+      "level": "yellow",
+      "groups": [[{"symptom": "pallor"}, {"symptom": "breathlessness"}]],
+      "reason_en": "possible anaemia signs",
+      "message_en": "Possible anaemia signs. Get haemoglobin checked.",
+      "message_hi": "खून की कमी के लक्षण हो सकते हैं। हीमोग्लोबिन जाँच करवाएँ।"
+    }
+  ]
+}
