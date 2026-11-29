@@ -25,6 +25,7 @@ els.lang = Object.assign(El("lang"), { value: "hi-IN" });
 
 eval(fs.readFileSync(path.join(__dirname, "..", "frontend", "idb.js"), "utf8"));
 eval(fs.readFileSync(path.join(__dirname, "..", "frontend", "parser.js"), "utf8"));
+eval(fs.readFileSync(path.join(__dirname, "..", "frontend", "i18n.js"), "utf8"));
 eval(fs.readFileSync(path.join(__dirname, "..", "frontend", "app.js"), "utf8"));
 
 const A = window.__asha, sleep = ms => new Promise(r => setTimeout(r, ms));

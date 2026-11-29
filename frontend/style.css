@@ -420,6 +420,19 @@ label.field-lbl { display: flex; flex-direction: column; gap: 4px; font-size: 14
 .bnav-btn span { font-size: 11px; margin-top: 2px; font-weight: 600; }
 .bnav-btn.active { color: var(--primary); font-weight: 700; }
 
+.voice-state-wrap { margin: 8px 0 4px; display: flex; justify-content: center; }
+.summary-large .frow { padding: 11px 0; font-size: 17px; }
+.summary-large .frow b { font-size: 18px; }
+.primary-3 { gap: 10px; }
+.primary-3 .btn { flex: 1 1 170px; min-height: 48px; }
+.bnav-btn { min-height: 48px; }
+
+@media (max-width: 360px) {
+  .content { padding: 10px; }
+  .card { padding: 13px; }
+  #mic { width: 100px; height: 100px; font-size: 40px; }
+}
+
 @media (min-width: 640px) {
   .grid { grid-template-columns: 1fr 1fr; }
   .quick-actions { grid-template-columns: repeat(4, 1fr); }

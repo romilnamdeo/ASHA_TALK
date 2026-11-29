@@ -40,12 +40,27 @@ SYM_HI = {
     "pallor": "पीलापन",
 }
 
+SYM_MR = {
+    "swelling": "सूज",
+    "headache": "डोकेदुखी",
+    "severe_headache": "तीव्र डोकेदुखी",
+    "blurred_vision": "धूसर दिसणे",
+    "bleeding": "रक्तस्त्राव",
+    "fever": "ताप",
+    "convulsions": "झटके",
+    "reduced_baby_movement": "बाळाची हालचाल कमी",
+    "severe_abdominal_pain": "तीव्र पोटदुखी",
+    "water_break": "पाणी गेले",
+    "breathlessness": "दम लागणे",
+    "pallor": "फिकटपणा",
+}
+
 QUESTIONS = {
-    "name": ("महिला का नाम क्या है?", "What is the patient's name?"),
-    "pregnancy_month": ("कितने महीने की गर्भवती हैं?", "How many months pregnant?"),
-    "bp": ("बीपी कितना था? ऊपर वाला और नीचे वाला बोलें, या 'नहीं लिया' बोलें।", "What was the BP? Say both numbers, or say 'not taken'."),
-    "bp_invalid": ("बीपी ठीक से समझ नहीं आया (60-260 / 30-160 से बाहर या नीचे वाला बड़ा)। फिर से बोलें, जैसे 140 बाय 90।", "BP looks out of range or diastolic >= systolic. Please re-enter, e.g. 140 by 90."),
-    "month_invalid": ("महीना 1 से 9 के बीच बोलें।", "Please say a pregnancy month from 1 to 9."),
+    "name": ("महिला का नाम क्या है?", "What is the patient's name?", "Mahila ka naam kya hai?", "रुग्णाचे नाव काय आहे?"),
+    "pregnancy_month": ("कितने महीने की गर्भवती हैं?", "How many months pregnant?", "Kitne mahine ki pregnant hain?", "गर्भारपणाचा कितवा महिना सुरू आहे?"),
+    "bp": ("बीपी कितना था? ऊपर वाला और नीचे वाला बोलें, या 'नहीं लिया' बोलें।", "What was the BP? Say both numbers, or say 'not taken'.", "BP kitna tha? Dono number bolein ya 'nahi liya' bolein.", "बीपी किती होता? दोन्ही आकडे सांगा किंवा 'मोजले नाही' म्हणा."),
+    "bp_invalid": ("बीपी ठीक से समझ नहीं आया (60-260 / 30-160 से बाहर या नीचे वाला बड़ा)। फिर से बोलें, जैसे 140 बाय 90।", "BP looks out of range or diastolic >= systolic. Please re-enter, e.g. 140 by 90.", "BP theek se samajh nahi aaya. Phir se bolein, jaise 140 by 90.", "बीपी नीट समजला नाही. कृपया पुन्हा सांगा, जसे 140 बाय 90."),
+    "month_invalid": ("महीना 1 से 9 के बीच बोलें।", "Please say a pregnancy month from 1 to 9.", "Mahina 1 se 9 ke beech bolein.", "महिना 1 ते 9 मध्ये सांगा."),
 }
 
 FIELDS = (
@@ -125,6 +140,8 @@ def readback(rec, notes):
     sy = rec.get("symptoms") or []
     bp_hi = "नहीं लिया गया" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s बाय %s" % (rec["bp_systolic"], rec["bp_diastolic"])
     bp_en = "not recorded" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s/%s" % (rec["bp_systolic"], rec["bp_diastolic"])
+    bp_hl = "nahi liya" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s by %s" % (rec["bp_systolic"], rec["bp_diastolic"])
+    bp_mr = "मोजले नाही" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s बाय %s" % (rec["bp_systolic"], rec["bp_diastolic"])
     hi = "%s, %s महीने, बीपी %s, लक्षण: %s। क्या यह सही है?" % (
         rec["name"],
         rec["pregnancy_month"],
@@ -137,10 +154,24 @@ def readback(rec, notes):
         bp_en,
         ", ".join(sy).replace("_", " ") or "none",
     )
+    hl = "%s, %s mahine, BP %s, lakshan: %s. Kya yeh sahi hai?" % (
+        rec["name"],
+        rec["pregnancy_month"],
+        bp_hl,
+        ", ".join(sy).replace("_", " ") or "koi nahi",
+    )
+    mr = "%s, %s महिने, बीपी %s, लक्षणे: %s. हे बरोबर आहे का?" % (
+        rec["name"],
+        rec["pregnancy_month"],
+        bp_mr,
+        ", ".join(SYM_MR.get(s, s) for s in sy) or "काही नाही",
+    )
     if "bp_changed" in notes:
         hi = "बीपी दो बार बोला गया, आख़िरी वाला लिया है। " + hi
         en = "BP was said twice; the last one is used. " + en
-    return hi, en
+        hl = "BP do baar bola gaya; aakhri wala liya hai. " + hl
+        mr = "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला आहे. " + mr
+    return hi, en, hl, mr
 
 
 def api_process(b):
@@ -184,11 +215,11 @@ def api_process(b):
             if problem in ("bp", "bp_invalid")
             else ("pregnancy_month" if problem in ("pregnancy_month", "month_invalid") else "name")
         )
-        hi, en = QUESTIONS[problem]
-        out["next_question"] = {"field": key, "hi": hi, "en": en}
+        hi, en, hl, mr = QUESTIONS[problem]
+        out["next_question"] = {"field": key, "hi": hi, "en": en, "hinglish": hl, "mr": mr}
     else:
         out["risk"] = check_risk(rec)
-        out["readback_hi"], out["readback_en"] = readback(rec, notes)
+        out["readback_hi"], out["readback_en"], out["readback_hinglish"], out["readback_mr"] = readback(rec, notes)
     return 200, out
 
 

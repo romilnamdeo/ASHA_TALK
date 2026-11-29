@@ -10,13 +10,13 @@
 - [x] Redesigned Voice Visit screen (`frontend/index.html`, `frontend/app.js`): added `#mic-perm-pill` permission status, `#state-pill` explicit workflow state indicator, Repeat Question (`#btn-repeat-q`), Speak Again (`#btn-speak-again`), and manual symptom checkboxes (`#edit-symptoms`) with range validation.
 - [x] Improved Dashboard & Patients: 4 quick-action buttons, enriched `recent_visits` SQL query in `backend/db.py`, risk & follow-up filters (`#p-filter-risk`, `#p-filter-fu`), and chronological Patient Timeline in `viewPatient()`.
 - [x] Improved Follow-ups, Referrals & Settings: added follow-up search/priority filter + View Patient jump button, referral status filter + honest delivery labels, synced Settings language & TTS playback speed controls, and honest Language Availability Matrix (not claiming Bengali/Gujarati work when not in parser).
-### Phase 7 — One-Click Docker Launchers, Bug Fixes & Live Deployment (2026-11-29)
-- [x] Created Git checkpoint (`b6204fe`) before additional changes.
-- [x] Created `start-docker.bat` (auto-detects/launches Docker Desktop, resolves port 8000 conflicts, builds & starts container preserving `asha_data`, waits for `/healthz`, opens browser) and `stop-docker.bat` (safely stops without `-v`).
-- [x] Fixed `backend/server.py` 413 payload draining so >1MB requests never deadlock over Docker network proxy.
-- [x] Fixed `frontend/app.js` voice state pill preservation when `Auto-listen` triggers mic permission error or confirmation listening.
-- [x] Added `tests/ui_features_audit.js` (21/21 PASS) and captured 6 responsive screenshots (`mobile_375px_*`, `tablet_800px_*`, `desktop_1280px_*`).
-- [x] Verified **307 / 307** automated checks passing against the live Docker container, seeded demo data, and launched `http://localhost:8000` in default browser.
+### Phase 8 — Complete Multilingual UI (en/hi/hinglish/mr) & Simplified Voice Visit (2026-11-29)
+- [x] Created Git checkpoint (`ea448f3`).
+- [x] Built centralized offline-ready translation dictionary (`frontend/i18n.js`) for English, Hindi, Hinglish (speech locale `hi-IN`), and Marathi (`mr-IN`), translating all nav, KPIs, buttons, forms, errors, alerts, disclaimers, and symptoms dynamically without reload while preserving unsaved visits and persisting preference.
+- [x] Added Marathi & Hinglish clarification questions and read-back in `backend/server.py`, and fixed English `"Anita is..."` stopword in `visit_parser.py` & `parser.js`.
+- [x] Simplified Voice Visit screen (`frontend/index.html`, `frontend/app.js`, `frontend/style.css`): clean Ready state, Listening/Processing/Clarification (with `Not Measured` for BP & audio-echo prevention `S.speaking`), Confirmation with 3 primary actions, Saved state with `Start Next Visit`.
+- [x] Bumped Service Worker cache to `asha-talk-shell-v3` (caches `/i18n.js`, removes old caches).
+- [x] Verified **346 / 346** automated checks passing (`multilingual_voice_audit.js`: 39/39 PASS, `ui_features_audit.js`: 20/20 PASS, `browser_automation_audit.js`: 55/55 PASS, `docker_verification_audit.py`: 45/45 PASS, `comprehensive_audit.py`: 155/155 PASS, `frontend_flow.js`: 11/11 PASS, `test_all.py`: 16/16 PASS, `test_restart_persistence.py`: 5/5 PASS).
 **Environment:** Windows 11, Docker Desktop 4.100.1, Docker Compose v5.7.1, Python 3.14.10, Node.js v24.19.0, Google Chrome 158 (Headless CDP)
 
 ---

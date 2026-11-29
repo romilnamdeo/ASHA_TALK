@@ -48,15 +48,16 @@ python backend/server.py
 Open **http://localhost:8000** in Google Chrome.
 
 ## Testing & Verification Status
-All **307 automated checks** pass across backend, frontend, Chrome CDP, and Docker:
+All **346 automated checks** pass across backend, frontend, multilingual UI, Chrome CDP, and Docker:
 ```bash
-python -m unittest discover -s tests -v   # 16 passed
-python -u tests/comprehensive_audit.py    # 155 passed (against Docker)
-node tests/frontend_flow.js 8000          # 11 passed (against Docker)
-node tests/browser_automation_audit.js    # 54 passed (against Docker)
-node tests/ui_features_audit.js           # 21 passed (against Docker)
-python tests/docker_verification_audit.py # 45 passed (Docker lifecycle & volume)
-python tests/test_restart_persistence.py  # 5 passed (native SQLite)
+python -m unittest discover -s tests -v    # 16 passed
+python -u tests/comprehensive_audit.py     # 155 passed (against Docker)
+node tests/frontend_flow.js 8000           # 11 passed (against Docker)
+node tests/browser_automation_audit.js     # 55 passed (against Docker)
+node tests/ui_features_audit.js            # 20 passed (against Docker)
+node tests/multilingual_voice_audit.js     # 39 passed (against Docker)
+python tests/docker_verification_audit.py  # 45 passed (Docker lifecycle & volume)
+python tests/test_restart_persistence.py   # 5 passed (native SQLite)
 ```
 See [TEST_REPORT.md](TEST_REPORT.md) for the full breakdown of **Verified**, **Partially Verified**, and **Unverified** features (including manual Chrome microphone/PWA/IndexedDB checks and Docker build).
 

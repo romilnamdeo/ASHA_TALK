@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="disclaimer-bar" role="status">
+  <div class="disclaimer-bar" role="status" data-i18n="disclaimer">
     ⚠️ Demonstration prototype. Uses fictional patient data. Not approved for clinical use. Never diagnoses; only flags configured warning signs.
   </div>
 
@@ -21,18 +21,18 @@
           <img src="icon.svg" alt="" class="brand-icon">
           <div>
             <h1>ASHA Talk</h1>
-            <p class="tagline">Talk after the visit, the register fills itself, and help is called.</p>
+            <p class="tagline" data-i18n="tagline">Talk after the visit, the register fills itself, and help is called.</p>
           </div>
         </div>
 
         <nav class="nav-list" id="nav-list">
-          <button class="nav-btn active" data-nav="visit">🎙️ Voice Visit</button>
-          <button class="nav-btn" data-nav="dashboard">📊 Dashboard</button>
-          <button class="nav-btn" data-nav="patients">👩 Patients</button>
-          <button class="nav-btn" data-nav="alerts">🚨 Risk Alerts</button>
-          <button class="nav-btn" data-nav="followups">📅 Follow-ups</button>
-          <button class="nav-btn" data-nav="referrals">🏥 Referrals</button>
-          <button class="nav-btn" data-nav="settings">⚙️ Settings &amp; Demo</button>
+          <button class="nav-btn active" data-nav="visit" data-i18n="nav_visit">🎙️ Voice Visit</button>
+          <button class="nav-btn" data-nav="dashboard" data-i18n="nav_dashboard">📊 Dashboard</button>
+          <button class="nav-btn" data-nav="patients" data-i18n="nav_patients">👩 Patients</button>
+          <button class="nav-btn" data-nav="alerts" data-i18n="nav_alerts">🚨 Risk Alerts</button>
+          <button class="nav-btn" data-nav="followups" data-i18n="nav_followups">📅 Follow-ups</button>
+          <button class="nav-btn" data-nav="referrals" data-i18n="nav_referrals">🏥 Referrals</button>
+          <button class="nav-btn" data-nav="settings" data-i18n="nav_settings">⚙️ Settings</button>
         </nav>
       </div>
 
@@ -51,117 +51,121 @@
         <div class="topbar-left">
           <strong class="mobile-title">🎙️ ASHA Talk</strong>
           <span id="conn-pill" class="pill online">Online</span>
-          <span id="mic-perm-pill" class="pill neutral">Mic: Ready</span>
+          <span id="mic-perm-pill" class="pill neutral" hidden>Mic: Ready</span>
         </div>
         <div class="topbar-right">
-          <label class="lang-label" for="lang">Language:</label>
+          <label class="lang-label" for="lang" data-i18n="lang_label">Language:</label>
           <select id="lang" aria-label="Language selector">
-            <option value="hi-IN">हिन्दी / Hinglish (Supported)</option>
-            <option value="mr-IN">मराठी / Marathi (Supported)</option>
-            <option value="en-IN">English (Supported)</option>
+            <option value="hi-IN">हिन्दी (Hindi)</option>
+            <option value="hinglish">Hinglish (Speech: hi-IN)</option>
+            <option value="mr-IN">मराठी (Marathi)</option>
+            <option value="en-IN">English</option>
           </select>
         </div>
       </header>
 
       <main class="content">
-        <!-- 1. VOICE VISIT -->
+        <!-- 1. VOICE VISIT (SIMPLIFIED VOICE-FIRST EXPERIENCE) -->
         <section id="sec-visit" class="view active">
           <div class="card visit-hero">
             <div class="row">
               <div>
-                <h2>🎙️ Voice Visit</h2>
-                <p class="muted" id="visit-subtitle">Tap the microphone and speak naturally after the home visit.</p>
+                <h2 data-i18n="visit_title">🎙️ Start Voice Visit</h2>
+                <p class="muted" id="visit-subtitle" data-i18n="visit_subtitle">Tap the microphone and speak naturally after the visit.</p>
               </div>
-              <label class="inline"><input type="checkbox" id="auto" checked> Auto-listen</label>
-            </div>
-
-            <div class="voice-meta">
-              <span id="state-pill" class="pill ok-pill">State: Ready to listen</span>
-              <span id="lang-active-pill" class="pill neutral">Language: हिन्दी / Hinglish</span>
+              <label class="inline"><input type="checkbox" id="auto" checked> <span data-i18n="auto_listen">Auto-listen</span></label>
             </div>
 
             <div class="mic-zone">
               <button id="mic" aria-label="Start voice recording">🎤</button>
-              <div id="status" class="status-text">Mic dabayein aur bolein (Tap mic to speak)</div>
+              <div id="status" class="status-text" data-i18n="ready_status">Tap the microphone and speak</div>
+              <div class="voice-state-wrap">
+                <span id="state-pill" class="pill ok-pill" hidden>Ready</span>
+              </div>
               <div class="row center-row">
-                <button id="btn-stop" class="btn btn-sm btn-danger" hidden>⏹ Stop Recording</button>
-                <button id="btn-retry" class="btn btn-sm btn-outline" hidden>🔁 Retry Mic</button>
-                <button id="btn-repeat-q" class="btn btn-sm btn-outline" hidden>🔊 Repeat Question</button>
+                <button id="btn-stop" class="btn btn-danger" hidden data-i18n="btn_stop">⏹ Stop Recording</button>
+                <button id="btn-retry" class="btn btn-outline" hidden data-i18n="btn_retry">🔁 Try Again</button>
               </div>
             </div>
 
-            <div id="support" class="warn" hidden>
-              Voice recognition is not supported in this browser (requires Google Chrome on Android/Desktop and an internet connection). Use the text box below to type visit details.
+            <div id="support" class="warn" hidden data-i18n="mic_unsupported_warn">
+              Voice recognition is not supported in this browser. Use Google Chrome (with internet) or type below.
             </div>
 
-            <div class="transcript">
-              <b>Aapne kaha (Transcript):</b> <span id="said" class="muted">—</span>
+            <div id="transcript-box" class="transcript" hidden>
+              <b data-i18n="transcript_label">You said:</b> <span id="said" class="muted">—</span>
             </div>
 
             <div id="question" class="question" hidden></div>
+            <div id="clarify-actions" class="row center-row" hidden>
+              <button id="btn-speak-answer" class="btn" data-i18n="btn_speak_answer">🎙️ Speak Answer</button>
+              <button id="btn-repeat-q" class="btn btn-outline" data-i18n="btn_repeat_q">🔊 Repeat Question</button>
+              <button id="btn-not-measured" class="btn btn-outline" hidden data-i18n="btn_not_measured">Not Measured</button>
+            </div>
 
             <div id="dup-picker" class="subcard" hidden>
-              <h3>Multiple patients found with this name</h3>
-              <p class="muted">Select the matching patient or create a new record to avoid duplicates:</p>
+              <h3 data-i18n="dup_title">Multiple patients found with this name</h3>
+              <p class="muted" data-i18n="dup_sub">Select the matching patient or create a new record:</p>
               <div id="dup-list" class="chips"></div>
             </div>
 
-            <div class="row input-row">
-              <input id="typed" placeholder="Type visit details or answer here (e.g. Sunita 7 mahine BP 150/100)..." aria-label="Manual text input">
-              <button id="go" class="btn">Submit</button>
+            <div class="row input-row" id="manual-input-row">
+              <input id="typed" data-i18n-ph="typed_placeholder" placeholder="Or type visit details / answer here (e.g. Sunita 7 months BP 150/100)…" aria-label="Manual text input">
+              <button id="go" class="btn" data-i18n="btn_submit">Go</button>
             </div>
 
-            <div class="chips">
-              <span class="muted">Demo scenarios (typed simulation, no mic needed):</span>
+            <div class="chips" id="demo-chips">
+              <span class="muted" data-i18n="demo_label">Demo examples (no mic needed):</span>
               <button class="chip" data-s="Sunita Devi saat mahine ki pregnant hain, BP 150 by 100 hai, pairon mein swelling hai aur headache bhi hai.">🔴 RED (150/100 + symptoms)</button>
               <button class="chip" data-s="Meena devi teen mahine ki pregnant hain, BP 110/70, sab theek hai.">🟢 Normal</button>
               <button class="chip" data-s="Poonam hai, teen mahine, BP kitna tha yaad nahi.">⚪ BP missing</button>
-              <button class="chip" data-s="Kavita seven months pregnant hai, BP 150 by 100 hai. Nahi, BP 130 by 90 tha.">✏️ Spoken correction</button>
+              <button class="chip" data-s="Rekha six months pregnant hai, BP 150 by 100 hai. Nahi, BP 120 by 80 tha.">✏️ Spoken correction</button>
               <button class="chip" data-s="सीमा सात महिन्यांची गरोदर आहे, बीपी 145 बाय 95, पाय सुजले आहेत.">मराठी Demo</button>
             </div>
           </div>
 
           <section id="confirm" class="card" hidden>
-            <div class="row">
-              <h2>📋 Visit Summary — Please Confirm</h2>
-              <span id="extract-src" class="badge off"></span>
-            </div>
-            <div id="fields"></div>
+            <h2 data-i18n="confirm_title">📋 Please Check Visit Summary</h2>
+            <div id="fields" class="summary-large"></div>
             <div id="notes" class="small-note"></div>
             <div id="banner" class="banner" hidden></div>
+            <div id="saved-followup" class="info-box" hidden></div>
 
             <div id="manual-edit" class="subcard" hidden>
-              <h3>Correct Information</h3>
+              <h3 data-i18n="edit_title">Correct Information</h3>
               <div class="grid">
-                <label class="field-lbl">Patient Name * <input id="edit-name" placeholder="Patient full name"></label>
-                <label class="field-lbl">Pregnancy Duration (1–9 months) <input id="edit-month" type="number" min="1" max="9"></label>
-                <label class="field-lbl">BP Systolic (40–280) <input id="edit-sys" type="number" min="40" max="280"></label>
-                <label class="field-lbl">BP Diastolic (20–180) <input id="edit-dia" type="number" min="20" max="180"></label>
+                <label class="field-lbl"><span data-i18n="lbl_name">Patient Name *</span> <input id="edit-name"></label>
+                <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="edit-month" type="number" min="1" max="9"></label>
+                <label class="field-lbl"><span data-i18n="lbl_sys">BP Systolic (40–280)</span> <input id="edit-sys" type="number" min="40" max="280"></label>
+                <label class="field-lbl"><span data-i18n="lbl_dia">BP Diastolic (20–180)</span> <input id="edit-dia" type="number" min="20" max="180"></label>
               </div>
-              <div class="small-note"><strong>Symptoms:</strong></div>
+              <div class="small-note"><strong data-i18n="lbl_symptoms">Symptoms:</strong></div>
               <div id="edit-symptoms" class="sym-checks"></div>
               <div id="edit-err" class="warn" hidden></div>
               <div class="row row-start">
-                <button id="edit-apply" class="btn btn-ok">Apply Changes</button>
-                <button id="edit-cancel" class="btn btn-outline">Cancel</button>
+                <button id="edit-apply" class="btn btn-ok" data-i18n="btn_apply">Apply Changes</button>
+                <button id="edit-cancel" class="btn btn-outline" data-i18n="btn_cancel">Cancel</button>
+                <button id="btn-discard" class="btn btn-danger-outline" data-i18n="btn_discard">✖ Discard</button>
               </div>
             </div>
 
-            <div class="row row-start" id="confirm-btns">
-              <button id="yes" class="btn btn-ok">✅ Confirm &amp; Save</button>
-              <button id="btn-readback" class="btn btn-outline">🔊 Read Aloud</button>
-              <button id="no" class="btn btn-outline">✏️ Correct Information</button>
-              <button id="btn-speak-again" class="btn btn-outline">🎙️ Speak Again</button>
-              <button id="btn-discard" class="btn btn-danger-outline">✖ Discard</button>
+            <div class="row row-start primary-3" id="confirm-btns">
+              <button id="yes" class="btn btn-ok" data-i18n="btn_confirm_save">✅ Confirm and Save</button>
+              <button id="no" class="btn btn-outline" data-i18n="btn_correct">✏️ Correct Information</button>
+              <button id="btn-readback" class="btn btn-outline" data-i18n="btn_read_again">🔊 Read Again</button>
+            </div>
+
+            <div class="row row-start" id="saved-actions" hidden>
+              <button id="btn-next-visit" class="btn" data-i18n="btn_next_visit">🎙️ Start Next Visit</button>
             </div>
           </section>
 
           <section id="refcard" class="card" hidden>
-            <h2>🚨 Referral Alert</h2>
-            <p class="muted">Urgent warning indicator detected. Prepare referral alert for ANM / PHC?</p>
+            <h2 data-i18n="ref_title">🚨 Referral Alert</h2>
+            <p class="muted" data-i18n="ref_prompt">Urgent warning signs detected. Prepare referral alert for ANM / PHC?</p>
             <div id="refask" class="row row-start">
-              <button id="ref-yes" class="btn btn-danger">🏥 Prepare &amp; Send Referral</button>
-              <button id="ref-no" class="btn btn-outline">Decline Referral</button>
+              <button id="ref-yes" class="btn btn-danger" data-i18n="ref_yes">🏥 Prepare Referral</button>
+              <button id="ref-no" class="btn btn-outline" data-i18n="ref_no">Decline</button>
             </div>
             <pre id="refmsg" class="pre" hidden></pre>
             <div id="refstatus" class="small-note"></div>
@@ -172,34 +176,34 @@
         <section id="sec-dashboard" class="view" hidden>
           <div class="section-header">
             <div>
-              <h2>📊 Daily Overview Dashboard</h2>
-              <p class="muted">Live maternal visit, follow-up, and referral summary from SQLite.</p>
+              <h2 data-i18n="dash_title">📊 Dashboard</h2>
+              <p class="muted" data-i18n="dash_sub">Overview of your maternal visits, follow-ups, and referrals.</p>
             </div>
-            <button class="btn btn-sm btn-outline" id="qa-seed">🌱 Load Demo Data</button>
+            <button class="btn btn-sm btn-outline" id="qa-seed" data-i18n="qa_seed">🌱 Load Demo Data</button>
           </div>
 
           <div class="quick-actions">
-            <button class="btn btn-sm" id="qa-new-visit">🎙️ Start Voice Visit</button>
-            <button class="btn btn-sm btn-outline" id="qa-patients">👩 View Patients</button>
-            <button class="btn btn-sm btn-outline" id="qa-followups">📅 Manage Follow-ups</button>
-            <button class="btn btn-sm btn-outline" id="qa-referrals">🏥 View Referrals</button>
+            <button class="btn btn-sm" id="qa-new-visit" data-i18n="qa_voice">🎙️ Start Voice Visit</button>
+            <button class="btn btn-sm btn-outline" id="qa-patients" data-i18n="qa_patients">👩 Patients</button>
+            <button class="btn btn-sm btn-outline" id="qa-followups" data-i18n="qa_followups">📅 Follow-ups</button>
+            <button class="btn btn-sm btn-outline" id="qa-referrals" data-i18n="qa_referrals">🏥 Referrals</button>
           </div>
 
           <div class="kpi-grid" id="kpi-grid"></div>
 
           <div class="card">
-            <h3>Risk Distribution</h3>
+            <h3 data-i18n="risk_dist_title">Risk Distribution</h3>
             <div id="risk-dist" class="dist-bars"></div>
           </div>
 
           <div class="card">
-            <h3>Follow-ups &amp; Referrals Queue</h3>
+            <h3 data-i18n="queue_title">Follow-ups &amp; Referrals</h3>
             <div class="tabs" id="tabs"></div>
             <div id="list"></div>
           </div>
 
           <div class="card">
-            <h3>Recent Visits &amp; Activity</h3>
+            <h3 data-i18n="activity_title">Recent Activity</h3>
             <div id="activity-list" class="stack muted">No recent activity.</div>
           </div>
         </section>
@@ -208,43 +212,43 @@
         <section id="sec-patients" class="view" hidden>
           <div class="section-header">
             <div>
-              <h2>👩 Patient Register</h2>
-              <p class="muted">Search, filter, and inspect longitudinal maternal visit timelines.</p>
+              <h2 data-i18n="patients_title">👩 Patients</h2>
+              <p class="muted" data-i18n="patients_sub">Search, filter, and view patient visit history.</p>
             </div>
-            <button class="btn btn-sm" id="btn-add-patient">+ Register Patient</button>
+            <button class="btn btn-sm" id="btn-add-patient" data-i18n="btn_add_patient">+ Register Patient</button>
           </div>
 
           <div id="add-patient-box" class="card" hidden>
-            <h3>Register New Patient (Synthetic Demo)</h3>
+            <h3 data-i18n="btn_add_patient">Register New Patient</h3>
             <div class="grid">
-              <label class="field-lbl">Patient Full Name * <input id="p-name" placeholder="e.g. Sunita Devi"></label>
-              <label class="field-lbl">Village <input id="p-village" placeholder="e.g. Rampur"></label>
-              <label class="field-lbl">Pregnancy Duration (1–9 months) <input id="p-month" type="number" min="1" max="9" placeholder="1-9"></label>
-              <label class="field-lbl">Age (15–55) <input id="p-age" type="number" min="15" max="55" placeholder="Years"></label>
+              <label class="field-lbl"><span data-i18n="lbl_name">Patient Name *</span> <input id="p-name"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_village">Village</span> <input id="p-village"></label>
+              <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="p-month" type="number" min="1" max="9"></label>
+              <label class="field-lbl">Age (15–55) <input id="p-age" type="number" min="15" max="55"></label>
             </div>
             <div id="p-err" class="warn" hidden></div>
             <div class="row row-start">
-              <button id="p-save" class="btn btn-ok">Save Patient</button>
-              <button id="p-cancel" class="btn btn-outline">Cancel</button>
+              <button id="p-save" class="btn btn-ok" data-i18n="btn_confirm_save">Save Patient</button>
+              <button id="p-cancel" class="btn btn-outline" data-i18n="btn_cancel">Cancel</button>
             </div>
           </div>
 
           <div class="card">
             <div class="filter-bar">
-              <input id="p-search" placeholder="Search by name, ID (P-...), or village..." aria-label="Search patients">
+              <input id="p-search" data-i18n-ph="search_patients_ph" placeholder="Search by name, ID (P-…), or village…" aria-label="Search patients">
               <select id="p-filter-risk" aria-label="Filter by risk">
-                <option value="">All Risk Levels</option>
-                <option value="red">🔴 Red (Urgent)</option>
-                <option value="yellow">🟡 Yellow (Caution)</option>
-                <option value="green">🟢 Green (Normal)</option>
-                <option value="incomplete">⚪ Incomplete</option>
+                <option value="" data-i18n="all_risks">All Risk Levels</option>
+                <option value="red">🔴 RED</option>
+                <option value="yellow">🟡 YELLOW</option>
+                <option value="green">🟢 GREEN</option>
+                <option value="incomplete">⚪ INCOMPLETE</option>
               </select>
               <select id="p-filter-fu" aria-label="Filter by follow-up">
-                <option value="">All Follow-ups</option>
-                <option value="open">Has Open Follow-up</option>
-                <option value="overdue">Overdue Follow-up</option>
+                <option value="" data-i18n="all_followups">All Follow-ups</option>
+                <option value="open" data-i18n="has_open_fu">Has Open Follow-up</option>
+                <option value="overdue" data-i18n="overdue_fu">Overdue Follow-up</option>
               </select>
-              <button id="p-search-btn" class="btn btn-sm">Filter</button>
+              <button id="p-search-btn" class="btn btn-sm" data-i18n="btn_filter">Search</button>
             </div>
             <div id="patients-list" class="stack"></div>
           </div>
@@ -256,19 +260,19 @@
         <section id="sec-alerts" class="view" hidden>
           <div class="section-header">
             <div>
-              <h2>🚨 Smart Risk Detection &amp; Rule Transparency</h2>
-              <p class="muted">Deterministic protocol-based warning indicators. Never uses AI for medical decisions.</p>
+              <h2 data-i18n="alerts_title">🚨 Risk Alerts &amp; Rules</h2>
+              <p class="muted" data-i18n="alerts_sub">Deterministic warning signs. Never diagnoses; only flags configured indicators.</p>
             </div>
           </div>
-          <div class="warn">
-            <strong>Clinical Safety Notice (Draft Rules):</strong> The configured warning thresholds below are unreviewed demonstration defaults and must be reviewed by qualified healthcare professionals against MoHFW/NHM guidelines before real-world use. Urgent flags indicate prompt professional assessment is needed — not a medical diagnosis. A GREEN result does not prove medical safety.
+          <div class="warn" data-i18n="safety_notice">
+            Clinical Safety Notice (Draft Rules): Configured rules below are unreviewed prototype defaults and must be validated by qualified healthcare professionals before real-world use. GREEN means no configured warning signs were found, not medically confirmed safety.
           </div>
           <div class="card">
-            <h3>Recorded Risk Alerts</h3>
+            <h3 data-i18n="active_alerts_title">Recorded Risk Alerts</h3>
             <div id="alerts-list" class="stack"></div>
           </div>
           <div class="card">
-            <h3>Configured Deterministic Rules (<span id="rule-ver">—</span>)</h3>
+            <h3><span data-i18n="rules_title">Configured Rules</span> (<span id="rule-ver">—</span>)</h3>
             <div id="rules-list" class="stack"></div>
           </div>
         </section>
@@ -277,27 +281,27 @@
         <section id="sec-followups" class="view" hidden>
           <div class="section-header">
             <div>
-              <h2>📅 Follow-up Management</h2>
-              <p class="muted">Intervals are demonstration defaults (unreviewed schedules) and auto-update when a new visit is saved.</p>
+              <h2 data-i18n="followups_title">📅 Follow-ups</h2>
+              <p class="muted" data-i18n="followups_sub">Unreviewed prototype intervals; auto-updated when a new visit is saved.</p>
             </div>
           </div>
           <div class="card">
             <div class="filter-bar">
-              <input id="fu-search" placeholder="Search follow-ups by patient name or village..." aria-label="Search follow-ups">
+              <input id="fu-search" data-i18n-ph="search_fu_ph" placeholder="Search by patient name or village…" aria-label="Search follow-ups">
               <select id="fu-filter-risk" aria-label="Filter follow-ups by priority">
-                <option value="">All Priorities</option>
-                <option value="red">🔴 Urgent (Red)</option>
-                <option value="yellow">🟡 Caution (Yellow)</option>
-                <option value="green">🟢 Routine (Green)</option>
-                <option value="incomplete">⚪ Incomplete</option>
+                <option value="" data-i18n="all_priorities">All Priorities</option>
+                <option value="red">🔴 RED</option>
+                <option value="yellow">🟡 YELLOW</option>
+                <option value="green">🟢 GREEN</option>
+                <option value="incomplete">⚪ INCOMPLETE</option>
               </select>
             </div>
             <div class="tabs" id="fu-tabs">
-              <button class="tab active" data-fu="urgent">Urgent</button>
-              <button class="tab" data-fu="today_visits">Due Today</button>
-              <button class="tab" data-fu="upcoming">Upcoming</button>
-              <button class="tab" data-fu="overdue">Overdue</button>
-              <button class="tab" data-fu="completed">Completed</button>
+              <button class="tab active" data-fu="urgent" data-i18n="tab_urgent">Urgent</button>
+              <button class="tab" data-fu="today_visits" data-i18n="tab_today">Due Today</button>
+              <button class="tab" data-fu="upcoming" data-i18n="tab_upcoming">Upcoming</button>
+              <button class="tab" data-fu="overdue" data-i18n="tab_overdue">Overdue</button>
+              <button class="tab" data-fu="completed" data-i18n="tab_completed">Completed</button>
             </div>
             <div id="fu-list" class="stack"></div>
           </div>
@@ -307,22 +311,22 @@
         <section id="sec-referrals" class="view" hidden>
           <div class="section-header">
             <div>
-              <h2>🏥 Referral Management</h2>
-              <p class="muted">Tracks referral previews, confirmation states, delivery status, and GPS map links.</p>
+              <h2 data-i18n="referrals_title">🏥 Referrals</h2>
+              <p class="muted" data-i18n="referrals_sub">Tracks referral previews, confirmations, delivery status, and map links.</p>
             </div>
           </div>
-          <div class="info-box">
-            <strong>Honest Delivery Guarantee:</strong> Referrals are only marked <em>Sent</em> when a configured integration (e.g. Telegram Bot) confirms delivery. Otherwise they remain <em>Prepared (Preview Only)</em>.
+          <div class="info-box" data-i18n="ref_honest_note">
+            Honest Delivery Status: Referrals are marked Sent only when confirmed by a configured integration. Otherwise they remain Prepared (Preview Only).
           </div>
           <div class="card">
             <div class="filter-bar">
               <select id="ref-filter-status" aria-label="Filter referrals by status">
-                <option value="">All Referral Statuses</option>
-                <option value="pending">Prepared / Awaiting Confirmation</option>
-                <option value="sent">Sent (Confirmed)</option>
-                <option value="acknowledged">Acknowledged</option>
-                <option value="completed">Completed</option>
-                <option value="declined">Declined</option>
+                <option value="" data-i18n="all_ref_statuses">All Statuses</option>
+                <option value="pending" data-i18n="st_pending">Prepared (Awaiting Confirmation)</option>
+                <option value="sent" data-i18n="st_sent">Sent (Confirmed)</option>
+                <option value="acknowledged" data-i18n="st_acknowledged">Acknowledged</option>
+                <option value="completed" data-i18n="st_completed">Completed</option>
+                <option value="declined" data-i18n="st_declined">Declined</option>
               </select>
             </div>
             <div id="ref-list" class="stack"></div>
@@ -331,62 +335,80 @@
 
         <!-- 7. SETTINGS & DEMO -->
         <section id="sec-settings" class="view" hidden>
-          <h2>⚙️ Settings, Languages &amp; Demo Mode</h2>
+          <h2 data-i18n="settings_title">⚙️ Settings &amp; Demo Mode</h2>
 
           <div class="card">
-            <h3>Language &amp; Speech Recognition Support</h3>
+            <h3 data-i18n="lang_settings_title">Language &amp; Voice Settings</h3>
             <div class="grid">
-              <label class="field-lbl">Active Language
+              <label class="field-lbl"><span data-i18n="lbl_active_lang">App Language</span>
                 <select id="s-lang" aria-label="Settings language selector">
-                  <option value="hi-IN">हिन्दी / Hinglish (hi-IN)</option>
-                  <option value="mr-IN">मराठी / Marathi (mr-IN)</option>
-                  <option value="en-IN">English (en-IN)</option>
+                  <option value="hi-IN">हिन्दी (Hindi)</option>
+                  <option value="hinglish">Hinglish (Speech: hi-IN)</option>
+                  <option value="mr-IN">मराठी (Marathi)</option>
+                  <option value="en-IN">English</option>
                 </select>
               </label>
-              <label class="field-lbl">Speech Read-Back Speed
+              <label class="field-lbl"><span data-i18n="lbl_tts_rate">Read-Back Speed</span>
                 <select id="s-tts-rate" aria-label="Speech playback speed">
-                  <option value="0.95">Normal (0.95x)</option>
-                  <option value="0.78">Slow &amp; Clear (0.78x)</option>
+                  <option value="0.95" data-i18n="rate_normal">Normal</option>
+                  <option value="0.78" data-i18n="rate_slow">Slow &amp; Clear</option>
                 </select>
               </label>
             </div>
             <div class="row row-start">
-              <label class="inline"><input type="checkbox" id="s-tts-enabled" checked> Enable spoken read-back (Text-to-Speech)</label>
-              <label class="inline"><input type="checkbox" id="s-auto-listen" checked> Auto-listen after question</label>
+              <label class="inline"><input type="checkbox" id="s-tts-enabled" checked> <span data-i18n="lbl_tts_on">Read questions &amp; summary aloud</span></label>
+              <label class="inline"><input type="checkbox" id="s-auto-listen" checked> <span data-i18n="lbl_auto_on">Auto-listen after spoken question</span></label>
             </div>
             <div class="subcard">
-              <strong>Parser &amp; Voice Availability Matrix (Honest Status):</strong>
+              <strong>Language &amp; Voice Availability:</strong>
               <ul class="small-note" style="margin:6px 0 0;padding-left:18px">
-                <li><strong>Hindi &amp; Hinglish (hi-IN):</strong> ✅ Supported &amp; tested (Web Speech API + deterministic parser)</li>
-                <li><strong>Marathi (mr-IN):</strong> ✅ Supported &amp; tested (Web Speech API + deterministic parser)</li>
-                <li><strong>English (en-IN):</strong> ✅ Supported &amp; tested (Web Speech API + deterministic parser)</li>
-                <li><strong>Bengali (bn-IN) &amp; Gujarati (gu-IN):</strong> ⏳ Not yet supported in parser — not listed in active selector</li>
+                <li><strong>Hindi (hi-IN):</strong> ✅ Supported &amp; tested</li>
+                <li><strong>Hinglish (Speech: hi-IN):</strong> ✅ Supported &amp; tested</li>
+                <li><strong>Marathi (mr-IN):</strong> ✅ Supported &amp; tested</li>
+                <li><strong>English (en-IN):</strong> ✅ Supported &amp; tested</li>
+                <li><strong>Bengali (bn-IN) &amp; Gujarati (gu-IN):</strong> ⏳ Not yet supported in parser — marked unsupported</li>
               </ul>
             </div>
           </div>
 
           <div class="card">
-            <h3>ASHA Worker Profile (Fictional Demo)</h3>
+            <h3 data-i18n="worker_title">ASHA Worker Profile (Demo)</h3>
             <div class="grid">
-              <label class="field-lbl">ASHA Name <input id="s-name" placeholder="e.g. Sunita Kumari"></label>
-              <label class="field-lbl">Phone (fictional) <input id="s-phone" placeholder="e.g. 9876543210"></label>
-              <label class="field-lbl">Village <input id="s-village" placeholder="e.g. Rampur"></label>
-              <label class="field-lbl">Landmark <input id="s-landmark" placeholder="e.g. Near Temple"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_name">ASHA Name</span> <input id="s-name"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_phone">Phone (fictional)</span> <input id="s-phone"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_village">Village</span> <input id="s-village"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_landmark">Landmark</span> <input id="s-landmark"></label>
             </div>
-            <p class="muted">Saved locally in browser storage for referral message previews.</p>
+          </div>
+
+          <div class="card" id="mic-diag-card">
+            <h3>🎙️ Microphone &amp; Speech Diagnostic</h3>
+            <div id="mic-diag-status" class="stack">
+              <div class="frow"><span>SpeechRecognition API</span><b id="diag-sr">—</b></div>
+              <div class="frow"><span>Microphone Permission</span><b id="diag-perm">—</b></div>
+              <div class="frow"><span>Recognition State</span><b id="diag-state">idle</b></div>
+              <div class="frow"><span>Active Speech Locale</span><b id="diag-locale">—</b></div>
+              <div class="frow"><span>Latest Error</span><b id="diag-err">none</b></div>
+              <div class="frow"><span>Audio Input Level</span><progress id="diag-level" max="100" value="0" style="width:160px;height:18px"></progress></div>
+            </div>
+            <div class="row row-start" style="margin-top:10px">
+              <button id="btn-diag-mic" class="btn btn-sm">🎙️ Test Microphone &amp; Audio Level</button>
+              <button id="btn-diag-stop" class="btn btn-sm btn-outline" hidden>⏹ Stop Mic Test</button>
+            </div>
+            <pre id="diag-log" class="pre small-note" style="max-height:150px;overflow-y:auto">No recognition events logged yet.</pre>
           </div>
 
           <div class="card">
-            <h3>System, Integrations &amp; Connectivity</h3>
+            <h3 data-i18n="sys_title">System, Integrations &amp; Connectivity</h3>
             <div id="sys-status" class="stack"></div>
           </div>
 
           <div class="card">
-            <h3>Demo Data &amp; Export</h3>
+            <h3 data-i18n="demo_title">Demo Data &amp; Export</h3>
             <div class="row row-start">
-              <button id="seed" class="btn">🌱 Load Demo Data</button>
-              <button id="btn-export" class="btn btn-outline">📥 Export Synthetic JSON</button>
-              <button id="reset" class="btn btn-danger">🗑️ Reset All Data</button>
+              <button id="seed" class="btn" data-i18n="btn_seed">🌱 Load Demo Data</button>
+              <button id="btn-export" class="btn btn-outline" data-i18n="btn_export">📥 Export JSON</button>
+              <button id="reset" class="btn btn-danger" data-i18n="btn_reset">🗑️ Reset Demo Data</button>
             </div>
           </div>
         </section>
@@ -396,17 +418,18 @@
 
   <!-- Mobile Bottom Navigation -->
   <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
-    <button class="bnav-btn active" data-nav="visit">🎙️<span>Visit</span></button>
-    <button class="bnav-btn" data-nav="dashboard">📊<span>Dash</span></button>
-    <button class="bnav-btn" data-nav="patients">👩<span>Patients</span></button>
-    <button class="bnav-btn" data-nav="alerts">🚨<span>Alerts</span></button>
-    <button class="bnav-btn" data-nav="followups">📅<span>Tasks</span></button>
-    <button class="bnav-btn" data-nav="referrals">🏥<span>Refer</span></button>
-    <button class="bnav-btn" data-nav="settings">⚙️<span>More</span></button>
+    <button class="bnav-btn active" data-nav="visit">🎙️<span data-i18n="bnav_visit">Visit</span></button>
+    <button class="bnav-btn" data-nav="dashboard">📊<span data-i18n="bnav_dashboard">Dash</span></button>
+    <button class="bnav-btn" data-nav="patients">👩<span data-i18n="bnav_patients">Patients</span></button>
+    <button class="bnav-btn" data-nav="alerts">🚨<span data-i18n="bnav_alerts">Alerts</span></button>
+    <button class="bnav-btn" data-nav="followups">📅<span data-i18n="bnav_followups">Tasks</span></button>
+    <button class="bnav-btn" data-nav="referrals">🏥<span data-i18n="bnav_referrals">Refer</span></button>
+    <button class="bnav-btn" data-nav="settings">⚙️<span data-i18n="bnav_settings">More</span></button>
   </nav>
 
   <script src="idb.js"></script>
   <script src="parser.js"></script>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

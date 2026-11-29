@@ -43,6 +43,7 @@ NAME_STOP = {
     "ko", "ki", "ka", "ke", "ne", "hai", "hain", "he", "है", "हैं", "को", "की", "का", "के", "ने",
     "आहे", "आहेत", "ची", "चा", "चे", "ला", "pregnant", "bp", "बीपी", "garbhwati", "गर्भवती",
     "गरोदर", "ho", "se", "and", "aur", "और", "आणि", "mahila", "patient", "aaj", "visit",
+    "is", "was", "are", "has", "have", "had", "she", "her",
 }
 
 SYMPTOMS = {

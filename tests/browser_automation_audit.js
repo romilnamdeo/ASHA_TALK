@@ -194,7 +194,7 @@ async function main() {
     const cacheDetails = await cdp.evaluate(`
       (async () => {
         const keys = await caches.keys();
-        const activeKey = keys.find(k => k === 'asha-talk-shell-v2') || keys.find(k => k.startsWith('asha-talk-shell-'));
+        const activeKey = keys.find(k => k === 'asha-talk-shell-v4') || keys.find(k => k.startsWith('asha-talk-shell-'));
         if (!activeKey) return { hasCache: false, keys, urls: [] };
         const cache = await caches.open(activeKey);
         const reqs = await cache.keys();
@@ -203,9 +203,10 @@ async function main() {
       })()
     `);
 
-    ok('Cache "asha-talk-shell-v2" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v2' && !cacheDetails.keys.includes('asha-talk-shell-v1'));
+    ok('Cache "asha-talk-shell-v4" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v4' && !cacheDetails.keys.includes('asha-talk-shell-v1') && !cacheDetails.keys.includes('asha-talk-shell-v2') && !cacheDetails.keys.includes('asha-talk-shell-v3'));
     ok('Cache contains /index.html', cacheDetails.urls.includes('/index.html'));
     ok('Cache contains /style.css', cacheDetails.urls.includes('/style.css'));
+    ok('Cache contains /i18n.js', cacheDetails.urls.includes('/i18n.js'));
     ok('Cache contains /app.js', cacheDetails.urls.includes('/app.js'));
     ok('Cache contains /parser.js', cacheDetails.urls.includes('/parser.js'));
     ok('Cache contains /idb.js', cacheDetails.urls.includes('/idb.js'));

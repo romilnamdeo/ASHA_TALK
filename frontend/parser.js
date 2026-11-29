@@ -26,7 +26,8 @@
   var NEG_WORDS = ["nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही"];
   var NAME_STOP = {
     ko:1, ki:1, ka:1, ke:1, ne:1, hai:1, hain:1, he:1, "है":1, "हैं":1, "को":1, "की":1, "का":1, "के":1,
-    pregnant:1, bp:1, "बीपी":1, garbhwati:1, "गर्भवती":1, ho:1, se:1, and:1, aur:1, "और":1, mahila:1, patient:1
+    pregnant:1, bp:1, "बीपी":1, garbhwati:1, "गर्भवती":1, ho:1, se:1, and:1, aur:1, "और":1, mahila:1, patient:1,
+    is:1, was:1, are:1, has:1, have:1, had:1, she:1, her:1
   };
 
   function norm(s) {

@@ -1,9 +1,10 @@
 /* ASHA Talk Service Worker: caches the app shell for offline use. */
-var CACHE_NAME = "asha-talk-shell-v2";
+var CACHE_NAME = "asha-talk-shell-v4";
 var SHELL_URLS = [
   "/",
   "/index.html",
   "/style.css",
+  "/i18n.js",
   "/app.js",
   "/parser.js",
   "/idb.js",

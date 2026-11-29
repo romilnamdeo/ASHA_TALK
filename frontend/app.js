@@ -1,8 +1,11 @@
 /* ASHA Talk front-end controller.
    Voice in: browser Web Speech API. Voice out: speechSynthesis.
-   Offline queue: IndexedDB (AshaIDB) + local deterministic parser (AshaLocalParser). */
+   Offline queue: IndexedDB (AshaIDB) + local deterministic parser (AshaLocalParser).
+   Multilingual UI: AshaI18n (en, hi, hinglish, mr). */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  var I18N = typeof AshaI18n !== "undefined" ? AshaI18n : null;
+
   var S = {
     mode: "idle",
     draft: null,
@@ -13,41 +16,33 @@
     tab: "urgent",
     fuTab: "urgent",
     listening: false,
+    speaking: false,
     failCount: 0,
     recObj: null,
     lastReadback: "",
     lastQuestion: "",
+    lastRisk: null,
+    lastNotes: [],
+    lastQuestionObj: null,
+    lastReadbackObj: null,
+    lastDue: null,
     saving: false
   };
   var DASH = null;
   var RULES_CACHE = null;
   var PATIENTS_CACHE = [];
   var TABS = [
-    ["urgent", "Urgent"],
-    ["today_visits", "Today's Visits"],
-    ["overdue", "Overdue"],
-    ["referrals", "Referrals"],
-    ["completed", "Completed"]
+    ["urgent", "tab_urgent"],
+    ["today_visits", "tab_today"],
+    ["overdue", "tab_overdue"],
+    ["referrals", "tab_referrals"],
+    ["completed", "tab_completed"]
   ];
-  var SYM_HI = {
-    swelling: "सूजन (Swelling)",
-    headache: "सिर दर्द (Headache)",
-    severe_headache: "तेज़ सिर दर्द (Severe Headache)",
-    blurred_vision: "धुंधला दिखना (Blurred Vision)",
-    bleeding: "ब्लीडिंग (Bleeding)",
-    fever: "बुखार (Fever)",
-    convulsions: "दौरे (Convulsions)",
-    reduced_baby_movement: "बच्चा कम हिल रहा (Reduced Baby Movement)",
-    severe_abdominal_pain: "तेज़ पेट दर्द (Severe Abdominal Pain)",
-    water_break: "पानी की थैली फटी (Water Break)",
-    breathlessness: "साँस फूलना (Breathlessness)",
-    pallor: "पीलापन (Pallor)"
-  };
-  var LANG_LABELS = {
-    "hi-IN": "हिन्दी / Hinglish",
-    "mr-IN": "मराठी / Marathi",
-    "en-IN": "English"
-  };
+  var SYM_CODES = [
+    "swelling", "headache", "severe_headache", "blurred_vision", "bleeding",
+    "fever", "convulsions", "reduced_baby_movement", "severe_abdominal_pain",
+    "water_break", "breathlessness", "pallor"
+  ];
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -72,13 +67,18 @@
   }
 
   function lang() { return ($("lang") && $("lang").value) || "hi-IN"; }
-  function setStatus(t) { if ($("status")) { $("status").textContent = t; } }
+  function langKey() { return I18N ? I18N.keyFor(lang()) : "hi"; }
+  function speechLocale() { return I18N ? I18N.speechLocale(lang()) : "hi-IN"; }
+  function t(key, vars) { return I18N ? I18N.t(lang(), key, vars) : key; }
+  function symName(code) { return I18N ? I18N.symLabel(lang(), code) : code; }
+  function setStatus(txt) { if ($("status")) { $("status").textContent = txt; } }
 
   function setVoiceState(code, label) {
     var el = $("state-pill");
     if (!el) { return; }
+    if (code === "ready") { el.hidden = true; return; }
+    el.hidden = false;
     var cls = {
-      ready: "pill ok-pill",
       listening: "pill err-pill",
       processing: "pill warn-pill",
       missing: "pill warn-pill",
@@ -89,43 +89,195 @@
       error: "pill err-pill"
     }[code] || "pill neutral";
     el.className = cls;
-    el.textContent = "State: " + label;
+    el.textContent = label;
   }
 
-  function updateLangUI() {
+  function pickLocalized(obj, prefix) {
+    if (!obj) { return ""; }
+    var k = langKey();
+    if (prefix) {
+      return obj[prefix + "_" + k] || obj[prefix + "_hi"] || obj[prefix + "_en"] || "";
+    }
+    return obj[k] || obj.hi || obj.en || "";
+  }
+
+  function applyI18n() {
     var l = lang();
-    if ($("lang-active-pill")) {
-      $("lang-active-pill").textContent = "Language: " + (LANG_LABELS[l] || l);
+    store("asha_lang", l);
+    if (typeof document !== "undefined" && document.documentElement) {
+      document.documentElement.lang = langKey() === "mr" ? "mr" : (langKey() === "en" ? "en" : "hi");
     }
     if ($("s-lang") && $("s-lang").value !== l) { $("s-lang").value = l; }
     if ($("lang") && $("lang").value !== l) { $("lang").value = l; }
+
+    document.querySelectorAll("[data-i18n]").forEach(function (el) {
+      el.textContent = t(el.getAttribute("data-i18n"));
+    });
+    document.querySelectorAll("[data-i18n-ph]").forEach(function (el) {
+      el.placeholder = t(el.getAttribute("data-i18n-ph"));
+    });
+
+    if (S.mode === "idle" && $("confirm") && $("confirm").hidden) {
+      setStatus(t("ready_status"));
+    } else if (S.mode === "clarify" && S.lastQuestionObj) {
+      var qTxt = pickLocalized(S.lastQuestionObj);
+      S.lastQuestion = qTxt;
+      showQuestion(qTxt);
+      setStatus(t("clarify_status"));
+      setVoiceState("missing", t("clarify_status"));
+    } else if (S.mode === "confirm" && S.lastReadbackObj) {
+      var rbTxt = pickLocalized(S.lastReadbackObj, "readback");
+      S.lastReadback = rbTxt;
+      showQuestion(rbTxt);
+      setStatus(t("confirm_status"));
+      setVoiceState("confirm", t("confirm_status"));
+    }
+
+    if (S.draft && $("fields")) { renderFields(S.draft, S.lastNotes); }
+    if (S.lastRisk && $("banner") && !$("banner").hidden) { showBanner(S.lastRisk); }
+    renderNet();
+    if (DASH) {
+      renderDash();
+      renderAlertsSection();
+      renderFollowupsSection();
+      renderReferralsSection();
+    }
+    if (PATIENTS_CACHE.length) { renderPatientsList(); }
+  }
+
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var DIAG = {
+    perm: "unknown",
+    state: "idle",
+    lastError: "none",
+    logs: [],
+    stream: null,
+    audioCtx: null,
+    rafId: null
+  };
+
+  function updateMicDiagUI() {
+    if ($("diag-sr")) {
+      $("diag-sr").textContent = SR
+        ? (window.SpeechRecognition ? "SpeechRecognition (available)" : "webkitSpeechRecognition (available)")
+        : "Not supported in this browser";
+    }
+    if ($("diag-perm")) { $("diag-perm").textContent = DIAG.perm; }
+    if ($("diag-state")) { $("diag-state").textContent = DIAG.state + (S.speaking ? " (TTS speaking)" : ""); }
+    if ($("diag-locale")) { $("diag-locale").textContent = speechLocale(); }
+    if ($("diag-err")) { $("diag-err").textContent = DIAG.lastError || "none"; }
+    if ($("diag-log")) {
+      $("diag-log").textContent = DIAG.logs.length ? DIAG.logs.join("\n") : "No recognition events logged yet.";
+    }
+  }
+
+  function logMicEvent(evName, detail) {
+    var ts = new Date().toTimeString().slice(0, 8);
+    var line = "[" + ts + "] " + evName + (detail ? ": " + detail : "");
+    DIAG.logs.push(line);
+    if (DIAG.logs.length > 30) { DIAG.logs.shift(); }
+    if (typeof console !== "undefined" && console.debug) {
+      console.debug("[ASHA Mic]", line);
+    }
+    updateMicDiagUI();
+  }
+
+  function stopMicDiag() {
+    if (DIAG.rafId) { cancelAnimationFrame(DIAG.rafId); DIAG.rafId = null; }
+    if (DIAG.stream) {
+      DIAG.stream.getTracks().forEach(function (tr) { tr.stop(); });
+      DIAG.stream = null;
+    }
+    if (DIAG.audioCtx) {
+      try { DIAG.audioCtx.close(); } catch (e) {}
+      DIAG.audioCtx = null;
+    }
+    if ($("diag-level")) { $("diag-level").value = 0; }
+    if ($("btn-diag-mic")) { $("btn-diag-mic").hidden = false; }
+    if ($("btn-diag-stop")) { $("btn-diag-stop").hidden = true; }
+  }
+
+  function startMicDiag() {
+    stopMicDiag();
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      DIAG.lastError = "getUserMedia unavailable (needs localhost or HTTPS)";
+      logMicEvent("diag_error", DIAG.lastError);
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      DIAG.stream = stream;
+      DIAG.perm = "granted";
+      DIAG.lastError = "none";
+      if ($("btn-diag-mic")) { $("btn-diag-mic").hidden = true; }
+      if ($("btn-diag-stop")) { $("btn-diag-stop").hidden = false; }
+      logMicEvent("getUserMedia", "audio stream active");
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        var ctx = new AC();
+        DIAG.audioCtx = ctx;
+        var src = ctx.createMediaStreamSource(stream);
+        var analyser = ctx.createAnalyser();
+        analyser.fftSize = 256;
+        src.connect(analyser);
+        var data = new Uint8Array(analyser.frequencyBinCount);
+        var tick = function () {
+          if (!DIAG.stream) { return; }
+          analyser.getByteTimeDomainData(data);
+          var sum = 0;
+          for (var i = 0; i < data.length; i++) {
+            var v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          var rms = Math.min(100, Math.round(Math.sqrt(sum / data.length) * 300));
+          if ($("diag-level")) { $("diag-level").value = rms; }
+          DIAG.rafId = requestAnimationFrame(tick);
+        };
+        tick();
+      }
+      checkMicPermission();
+    }).catch(function (err) {
+      DIAG.lastError = (err && (err.name + ": " + err.message)) || "getUserMedia failed";
+      logMicEvent("getUserMedia_error", DIAG.lastError);
+      checkMicPermission();
+    });
   }
 
   function checkMicPermission() {
     var pill = $("mic-perm-pill");
-    if (!pill) { return; }
     if (!SR) {
-      pill.className = "pill err-pill";
-      pill.textContent = "Mic: Unsupported";
+      DIAG.perm = "unsupported";
+      if (pill) {
+        pill.hidden = false;
+        pill.className = "pill err-pill";
+        pill.textContent = t("mic_unsupported");
+      }
+      updateMicDiagUI();
       return;
     }
     if (navigator.permissions && navigator.permissions.query) {
       navigator.permissions.query({ name: "microphone" }).then(function (res) {
         var apply = function (state) {
-          if (state === "granted") {
-            pill.className = "pill ok-pill";
-            pill.textContent = "Mic: Allowed";
-          } else if (state === "denied") {
-            pill.className = "pill err-pill";
-            pill.textContent = "Mic: Denied";
-          } else {
-            pill.className = "pill neutral";
-            pill.textContent = "Mic: Ask on tap";
+          DIAG.perm = state;
+          if (pill) {
+            if (state === "granted") {
+              pill.hidden = false;
+              pill.className = "pill ok-pill";
+              pill.textContent = t("mic_allowed");
+            } else if (state === "denied") {
+              pill.hidden = false;
+              pill.className = "pill err-pill";
+              pill.textContent = t("mic_denied");
+            } else {
+              pill.hidden = true;
+            }
           }
+          updateMicDiagUI();
         };
         apply(res.state);
         res.onchange = function () { apply(res.state); };
-      }, function () {});
+      }, function () { updateMicDiagUI(); });
+    } else {
+      updateMicDiagUI();
     }
   }
 
@@ -142,23 +294,29 @@
     }
     if (name === "patients") { loadPatients(); }
     if (name === "alerts" && !RULES_CACHE) { loadRules(); }
+    if (name === "settings") { checkMicPermission(); updateMicDiagUI(); }
   }
 
-  /* ---------- voice out ---------- */
+  /* ---------- voice out (prevents mic echo) ---------- */
   function speak(text, then) {
     var done = false;
     var finish = function () {
       if (!done) {
         done = true;
+        S.speaking = false;
+        updateMicDiagUI();
         if (then) { setTimeout(then, 350); }
       }
     };
     var ttsOn = !$("s-tts-enabled") || $("s-tts-enabled").checked;
     try {
-      if (!ttsOn || !window.speechSynthesis) { return finish(); }
+      if (!ttsOn || !window.speechSynthesis || !text) { return finish(); }
+      if (S.listening) { stopListening(); }
+      S.speaking = true;
+      updateMicDiagUI();
       speechSynthesis.cancel();
       var u = new SpeechSynthesisUtterance(text);
-      u.lang = lang();
+      u.lang = speechLocale();
       u.rate = parseFloat(($("s-tts-rate") && $("s-tts-rate").value) || "0.95") || 0.95;
       u.onend = finish;
       u.onerror = finish;
@@ -169,47 +327,87 @@
 
   function ask(text) {
     S.lastQuestion = text;
-    if ($("btn-repeat-q")) { $("btn-repeat-q").hidden = !text; }
     speak(text, function () {
-      var micDenied = $("mic-perm-pill") && $("mic-perm-pill").textContent.indexOf("Denied") >= 0;
-      if ($("auto").checked && S.mode !== "idle" && !micDenied) { listen(); }
+      var pillDenied = $("mic-perm-pill") && !$("mic-perm-pill").hidden && $("mic-perm-pill").className.indexOf("err-pill") >= 0;
+      if ($("auto").checked && S.mode !== "idle" && !pillDenied && !S.speaking) { listen(false); }
     });
   }
 
   /* ---------- voice in ---------- */
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function formatMicError(errCode) {
+    var code = errCode || "unknown";
+    if (code === "not-allowed" || code === "service-not-allowed") { return t("mic_denied_status") + " [" + code + "]"; }
+    if (code === "audio-capture") { return "No microphone detected or mic is in use [audio-capture]. Check Windows mic settings or type below."; }
+    if (code === "network") { return "Speech recognition network error [network]. Chrome Web Speech API needs internet access; type below if offline."; }
+    if (code === "language-not-supported") { return "Selected speech language not supported by this browser [" + speechLocale() + "]. Try English/Hindi or type below."; }
+    if (code === "no-speech") { return t("mic_unclear_status") + " [no-speech]"; }
+    return t("mic_unclear_status") + " [" + code + "]";
+  }
 
   function stopListening() {
+    logMicEvent("stopListening", "user requested stop");
     if (S.recObj) {
       try { S.recObj.stop(); } catch (e) {}
     }
     S.listening = false;
+    DIAG.state = "stopping";
     $("mic").classList.remove("rec");
-    $("btn-stop").hidden = true;
-    setVoiceState("ready", "Ready to listen");
+    if ($("btn-stop")) { $("btn-stop").hidden = true; }
+    updateMicDiagUI();
   }
 
-  function listen() {
+  function listen(fromUser) {
     if (!SR) {
-      $("support").hidden = false;
-      setVoiceState("error", "Voice unsupported — type below");
+      if ($("support")) { $("support").hidden = false; }
+      DIAG.lastError = "SpeechRecognition unavailable";
+      logMicEvent("unavailable", DIAG.lastError);
+      setVoiceState("error", t("mic_unsupported"));
       return;
     }
-    if (S.listening) { return; }
+    if (S.listening) {
+      if (fromUser) { stopListening(); }
+      return;
+    }
+    if (S.speaking) {
+      if (!fromUser) { return; }
+      try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+      S.speaking = false;
+    }
+
     var r = new SR();
     S.recObj = r;
-    r.lang = lang();
+    r.lang = speechLocale();
+    r.continuous = false;
     r.interimResults = true;
     r.maxAlternatives = 1;
     S.listening = true;
+    DIAG.state = "starting";
+    DIAG.lastError = "none";
+    logMicEvent("start_call", "lang=" + r.lang);
+
     $("mic").classList.add("rec");
-    $("btn-stop").hidden = false;
-    $("btn-retry").hidden = true;
-    setVoiceState("listening", S.mode === "confirm" ? "Confirmation required (Listening…)" : (S.mode === "clarify" ? "Missing info (Listening…)" : "Listening…"));
-    setStatus("सुन रहे हैं… बोलिए (Listening…)");
+    if ($("btn-stop")) { $("btn-stop").hidden = false; }
+    if ($("btn-retry")) { $("btn-retry").hidden = true; }
+    setVoiceState("listening", t("listening_status"));
+    setStatus(t("listening_status"));
 
     var finalTranscript = "";
+    var lastInterim = "";
     var got = false;
+    var hadError = false;
+
+    r.onstart = function () {
+      DIAG.state = "listening (onstart)";
+      logMicEvent("onstart", "lang=" + r.lang);
+    };
+    r.onaudiostart = function () {
+      DIAG.state = "capturing audio";
+      logMicEvent("onaudiostart", "microphone audio capture started");
+    };
+    r.onspeechstart = function () {
+      DIAG.state = "speech detected";
+      logMicEvent("onspeechstart", "speech detected");
+    };
     r.onresult = function (e) {
       var interim = "";
       for (var i = e.resultIndex; i < e.results.length; i++) {
@@ -217,7 +415,13 @@
         if (e.results[i].isFinal) { finalTranscript += tr + " "; }
         else { interim += tr; }
       }
-      if (interim) { $("said").textContent = interim; }
+      if (interim) { lastInterim = interim; }
+      var preview = (finalTranscript + interim).trim();
+      if (preview) {
+        if ($("transcript-box")) { $("transcript-box").hidden = false; }
+        $("said").textContent = preview;
+      }
+      logMicEvent("onresult", (finalTranscript.trim() ? "FINAL=" + finalTranscript.trim() : "INTERIM=" + interim));
       if (finalTranscript.trim()) {
         got = true;
         S.failCount = 0;
@@ -225,47 +429,72 @@
       }
     };
     r.onerror = function (e) {
+      hadError = true;
+      S.listening = false;
+      var code = (e && e.error) || "unknown";
+      DIAG.state = "error";
+      DIAG.lastError = code;
+      logMicEvent("onerror", code + (e && e.message ? " (" + e.message + ")" : ""));
       S.failCount += 1;
-      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        if (S.mode === "idle") { setVoiceState("denied", "Mic permission denied"); }
+      $("mic").classList.remove("rec");
+      if ($("btn-stop")) { $("btn-stop").hidden = true; }
+
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        if (S.mode === "idle") { setVoiceState("denied", t("mic_denied")); }
         if ($("mic-perm-pill")) {
+          $("mic-perm-pill").hidden = false;
           $("mic-perm-pill").className = "pill err-pill";
-          $("mic-perm-pill").textContent = "Mic: Denied";
+          $("mic-perm-pill").textContent = t("mic_denied");
         }
-        setStatus("Mic permission denied. Enable mic in Chrome settings or type below.");
+        setStatus(formatMicError(code));
         $("typed").focus();
       } else {
-        setVoiceState("error", "Mic error — retry or type");
-        setStatus(
-          S.failCount >= 2
-            ? "Awaaz samajh nahi aayi (2 attempts). Kripya neeche type karein."
-            : "Awaaz saaf nahi aayi, phir se bolein."
-        );
-        $("btn-retry").hidden = false;
+        var msg = formatMicError(code);
+        setVoiceState("error", msg);
+        setStatus(S.failCount >= 2 ? t("mic_twice_status") + " [" + code + "]" : msg);
+        if ($("btn-retry")) { $("btn-retry").hidden = false; }
+        if (S.failCount >= 2) { $("typed").focus(); }
       }
     };
     r.onend = function () {
       S.listening = false;
+      DIAG.state = "idle";
+      logMicEvent("onend", "got=" + got + " hadError=" + hadError);
       $("mic").classList.remove("rec");
-      $("btn-stop").hidden = true;
-      if (!got && $("status").textContent.indexOf("सुन रहे") === 0) {
+      if ($("btn-stop")) { $("btn-stop").hidden = true; }
+
+      var fallbackText = (finalTranscript || lastInterim || "").trim();
+      if (!got && fallbackText) {
+        got = true;
+        S.failCount = 0;
+        logMicEvent("promote_interim", fallbackText);
+        handle(fallbackText);
+        return;
+      }
+
+      if (!got && !hadError) {
         S.failCount += 1;
-        if (S.mode === "confirm") { setVoiceState("confirm", "Confirmation required"); }
-        else if (S.mode === "clarify") { setVoiceState("missing", "Missing information"); }
-        else { setVoiceState("ready", "Ready to listen"); }
-        setStatus(
-          S.failCount >= 2
-            ? "Kuch sunai nahi diya. Kripya neeche type karein."
-            : "Kuch sunai nahi diya. Mic dabayein ya type karein."
-        );
-        $("btn-retry").hidden = false;
+        if (S.mode === "confirm") { setVoiceState("confirm", t("confirm_status")); }
+        else if (S.mode === "clarify") { setVoiceState("missing", t("clarify_status")); }
+        else { setVoiceState("ready"); }
+        if (S.mode === "idle") {
+          setStatus(S.failCount >= 2 ? t("mic_twice_status") : t("mic_unclear_status"));
+        }
+        if ($("btn-retry")) { $("btn-retry").hidden = false; }
+        if (S.failCount >= 2) { $("typed").focus(); }
       }
     };
-    try { r.start(); } catch (e) {
+    try {
+      r.start();
+    } catch (e) {
       S.listening = false;
+      DIAG.state = "start_exception";
+      DIAG.lastError = (e && e.message) || "start() threw exception";
+      logMicEvent("start_exception", DIAG.lastError);
       $("mic").classList.remove("rec");
-      $("btn-stop").hidden = true;
-      setVoiceState("error", "Mic start failed");
+      if ($("btn-stop")) { $("btn-stop").hidden = true; }
+      setVoiceState("error", formatMicError("start-failed"));
+      setStatus(formatMicError("start-failed"));
     }
   }
 
@@ -273,15 +502,17 @@
   function handle(text) {
     text = (text || "").trim();
     if (!text) { return; }
+    if ($("transcript-box")) { $("transcript-box").hidden = false; }
     $("said").textContent = text;
-    setVoiceState("processing", "Processing…");
-    setStatus("समझ रहे हैं… (Processing…)");
+    if ($("btn-retry")) { $("btn-retry").hidden = true; }
+    setVoiceState("processing", t("processing_status"));
+    setStatus(t("processing_status"));
 
     if (S.mode === "confirm") {
       return api("/api/classify", { text: text }).then(
         function (r) { onConfirmWord(r.data.kind, text); },
         function () {
-          if (/^(haan|han|yes|sahi|ok)/i.test(text)) { return save(); }
+          if (/^(haan|han|yes|sahi|ok|हो|हाँ)/i.test(text)) { return save(); }
           offlineProcess(text);
         }
       );
@@ -291,11 +522,11 @@
         function (r) {
           if (r.data.kind === "yes") { sendReferral(); }
           else if (r.data.kind === "no") { skipReferral(); }
-          else { ask("हाँ या नहीं बोलें।"); }
+          else { ask(pickLocalized({ hi: "हाँ या नहीं बोलें।", en: "Please say yes or no.", hinglish: "Haan ya nahi bolein.", mr: "हो किंवा नाही म्हणा." })); }
         },
         function () {
-          setVoiceState("offline", "Network unavailable");
-          setStatus("Offline: referral requires connection or can be queued.");
+          setVoiceState("offline", t("offline"));
+          setStatus(t("offline_queued_status"));
         }
       );
     }
@@ -306,8 +537,13 @@
   function onConfirmWord(kind, text) {
     if (kind === "yes") { return save(); }
     if (kind === "no") {
-      var q = "क्या बदलना है? बोलें, जैसे बीपी 130 बाय 90, या नीचे Correct Information दबाएँ।";
-      setVoiceState("confirm", "Confirmation required");
+      var q = pickLocalized({
+        hi: "क्या बदलना है? बोलें, जैसे बीपी 130 बाय 90, या नीचे जानकारी सुधारें दबाएँ।",
+        en: "What needs to be changed? Say the correction, e.g. BP 130 by 90, or tap Correct Information.",
+        hinglish: "Kya badalna hai? Bolein jaise BP 130 by 90, ya Correct Information dabayein.",
+        mr: "काय बदलायचे आहे? बोला, जसे बीपी 130 बाय 90, किंवा माहिती दुरुस्त करा दाबा."
+      });
+      setVoiceState("confirm", t("confirm_status"));
       showQuestion(q);
       return ask(q);
     }
@@ -315,13 +551,18 @@
       S.parts.push(text);
       return process(text, null);
     }
-    ask("समझ नहीं आया। हाँ या नहीं बोलें, या सही जानकारी बोलें।");
+    ask(pickLocalized({
+      hi: "समझ नहीं आया। हाँ या नहीं बोलें।",
+      en: "Did not understand. Please say yes or no, or speak the correction.",
+      hinglish: "Samajh nahi aaya. Haan ya nahi bolein.",
+      mr: "समजले नाही. हो किंवा नाही बोला."
+    }));
   }
 
   function offlineProcess(text) {
     if (typeof AshaLocalParser === "undefined") {
-      setVoiceState("offline", "Network unavailable");
-      setStatus("Offline: cannot reach server.");
+      setVoiceState("offline", t("offline"));
+      setStatus(t("offline_queued_status"));
       return;
     }
     var rec = AshaLocalParser.parse(text);
@@ -330,52 +571,69 @@
     if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(rec); }
     renderFields(rec, []);
     var risk = AshaLocalParser.checkRisk(rec);
+    S.lastRisk = risk;
     S.mode = "confirm";
     $("confirm").hidden = false;
     $("confirm-btns").hidden = false;
-    $("extract-src").textContent = S.source;
+    if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
+    if ($("saved-actions")) { $("saved-actions").hidden = true; }
     showBanner(risk);
-    showQuestion("Offline mode: review details and click Confirm & Save to queue locally.");
-    setVoiceState("offline", "Offline — ready to queue");
-    setStatus("Offline parsed — review & save to phone queue.");
+    showQuestion(t("offline_queued_status"));
+    setVoiceState("offline", t("offline"));
+    setStatus(t("offline_queued_status"));
   }
 
   function process(text, answering) {
-    api("/api/process", { text: text, language: lang(), draft: S.draft, answering: answering }).then(
+    api("/api/process", { text: text, language: speechLocale(), draft: S.draft, answering: answering }).then(
       function (r) {
         if (!r.ok) {
-          setVoiceState("error", "Processing error");
-          return setStatus("Error: " + (r.data.error || "kuch galat hua"));
+          setVoiceState("error", t("err_process_fail"));
+          return setStatus(t("err_process_fail") + (r.data.error || ""));
         }
         var d = r.data;
         S.draft = d.record;
         S.source = d.source;
+        S.lastNotes = d.notes || [];
         if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(S.draft); }
-        $("extract-src").textContent = d.source || "";
-        renderFields(d.record, d.notes);
+        renderFields(d.record, S.lastNotes);
         renderDuplicates(d.duplicate_patients || []);
 
         if (!d.complete) {
           S.mode = "clarify";
           S.answering = d.next_question.field;
+          S.lastQuestionObj = d.next_question;
+          S.lastReadbackObj = null;
+          S.lastRisk = null;
           $("confirm").hidden = false;
           $("confirm-btns").hidden = true;
           $("banner").hidden = true;
-          showQuestion(d.next_question.hi + " / " + d.next_question.en);
-          setVoiceState("missing", "Missing information");
-          setStatus("Clarification needed");
-          ask(lang() === "en-IN" ? d.next_question.en : d.next_question.hi);
+          if ($("saved-actions")) { $("saved-actions").hidden = true; }
+          if ($("saved-followup")) { $("saved-followup").hidden = true; }
+          if ($("clarify-actions")) { $("clarify-actions").hidden = false; }
+          if ($("btn-not-measured")) { $("btn-not-measured").hidden = S.answering !== "bp"; }
+          var qTxt = pickLocalized(d.next_question);
+          showQuestion(qTxt);
+          setVoiceState("missing", t("clarify_status"));
+          setStatus(t("clarify_status"));
+          ask(qTxt);
         } else {
           S.mode = "confirm";
           S.answering = null;
+          S.lastQuestionObj = null;
+          S.lastReadbackObj = d;
+          S.lastRisk = d.risk;
+          if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
+          if ($("saved-actions")) { $("saved-actions").hidden = true; }
+          if ($("saved-followup")) { $("saved-followup").hidden = true; }
           $("confirm-btns").hidden = false;
           $("confirm").hidden = false;
           showBanner(d.risk);
-          S.lastReadback = lang() === "en-IN" ? d.readback_en : d.readback_hi;
-          showQuestion(d.readback_hi + " / " + d.readback_en);
-          setVoiceState("confirm", "Confirmation required");
-          setStatus("Kya yeh sahi hai? Haan / Nahi bolein");
-          ask(S.lastReadback);
+          var rbTxt = pickLocalized(d, "readback");
+          S.lastReadback = rbTxt;
+          showQuestion(rbTxt);
+          setVoiceState("confirm", t("confirm_status"));
+          setStatus(t("confirm_status"));
+          ask(rbTxt);
         }
       },
       function () { offlineProcess(text); }
@@ -388,51 +646,62 @@
     if (!list || !list.length) { box.hidden = true; return; }
     box.hidden = false;
     $("dup-list").innerHTML = list.map(function (p) {
-      return '<button class="chip" data-pick-pid="' + p.id + '">' + esc(p.name) + " (" + esc(p.patient_code) + ", " + esc(p.village || "no village") + ")</button>";
-    }).join(" ") + ' <button class="chip" data-pick-pid="new">+ New Patient</button>';
+      return '<button class="chip" data-pick-pid="' + p.id + '">' + esc(p.name) + " (" + esc(p.patient_code) + ", " + esc(p.village || "—") + ")</button>";
+    }).join(" ") + ' <button class="chip" data-pick-pid="new">' + esc(t("dup_new")) + "</button>";
   }
 
-  function showQuestion(t) { $("question").hidden = false; $("question").textContent = t; }
+  function showQuestion(txt) {
+    if ($("question")) {
+      $("question").hidden = false;
+      $("question").textContent = txt;
+    }
+  }
 
   function showBanner(risk) {
     var b = $("banner");
     b.hidden = false;
     b.className = "banner " + risk.level;
-    var prefix = { green: "🟢 GREEN: ", yellow: "🟡 YELLOW: ", red: "🔴 RED (Urgent Review Required): ", incomplete: "⚪ INCOMPLETE: " }[risk.level] || "";
+    var prefixKey = { green: "risk_green", yellow: "risk_yellow", red: "risk_red", incomplete: "risk_incomplete" }[risk.level];
+    var prefix = (prefixKey ? t(prefixKey) : risk.level) + ": ";
+    var lk = langKey();
     var msg = (risk.alerts && risk.alerts.length)
-      ? risk.alerts.map(function (a) { return a.message_hi + (a.rule_id ? " [" + a.rule_id + "]" : ""); }).join(" ")
-      : (risk.incomplete_reason || "कोई ख़तरे का संकेत नहीं मिला (not proof of medical safety).");
+      ? risk.alerts.map(function (a) {
+          var txt = lk === "en" ? (a.message_en || a.reason_en) : (a.message_hi || a.reason_en);
+          return txt + (a.rule_id ? " [" + a.rule_id + "]" : "");
+        }).join(" ")
+      : (risk.incomplete_reason || "");
     b.textContent = prefix + msg;
   }
 
   function renderFields(rec, notes) {
-    var sy = (rec.symptoms || []).map(function (s) { return SYM_HI[s] || s; }).join(", ") || "None recorded";
-    var bpTxt = rec.bp_not_taken ? "Not taken (याद नहीं/नहीं लिया)" : (rec.bp_systolic ? rec.bp_systolic + "/" + rec.bp_diastolic + " mmHg" : "—");
+    var sy = (rec.symptoms || []).map(function (s) { return symName(s); }).join(", ") || t("none_recorded");
+    var bpTxt = rec.bp_not_taken ? t("not_taken") : (rec.bp_systolic ? rec.bp_systolic + "/" + rec.bp_diastolic + " mmHg" : "—");
+    var moTxt = rec.pregnancy_month != null ? t("months_unit", { n: rec.pregnancy_month }) : "—";
     var rows = [
-      ["नाम (Name)", rec.name],
-      ["Pregnancy Duration", rec.pregnancy_month != null ? rec.pregnancy_month + " months" : "—"],
-      ["Blood Pressure", bpTxt],
-      ["Symptoms", sy]
+      [t("fld_name"), rec.name],
+      [t("fld_month"), moTxt],
+      [t("fld_bp"), bpTxt],
+      [t("fld_symptoms"), sy]
     ];
     $("fields").innerHTML = rows.map(function (r) {
-      return '<div class="frow"><span>' + r[0] + "</span><b>" + esc(r[1] == null ? "—" : r[1]) + "</b></div>";
+      return '<div class="frow"><span>' + esc(r[0]) + "</span><b>" + esc(r[1] == null ? "—" : r[1]) + "</b></div>";
     }).join("");
     $("notes").textContent = (notes || []).indexOf("bp_changed") >= 0
-      ? "BP was spoken twice; the latest corrected reading was kept."
+      ? pickLocalized({ hi: "बीपी दो बार बोला गया; आख़िरी मान लिया गया।", en: "BP was spoken twice; latest reading kept.", hinglish: "BP do baar bola gaya; aakhri reading li gayi.", mr: "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला." })
       : "";
   }
 
   function save() {
     if (S.saving || !S.draft) { return; }
     S.saving = true;
-    setVoiceState("processing", "Saving visit…");
+    setVoiceState("processing", t("processing_status"));
     var settings = store("asha") || {};
     var cid = "cid-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
     var payload = {
       client_id: cid,
       record: S.draft,
       raw_text: S.parts.join(" | "),
-      language: lang(),
+      language: speechLocale(),
       source: S.source,
       asha_name: settings.name,
       village: settings.village
@@ -442,16 +711,23 @@
       function (r) {
         S.saving = false;
         if (!r.ok) {
-          setVoiceState("error", "Save failed");
-          return setStatus("Save nahi hua: " + (r.data.error || ""));
+          setVoiceState("error", t("err_save_fail"));
+          return setStatus(t("err_save_fail") + (r.data.error || ""));
         }
         var d = r.data;
         S.visitId = d.visit_id;
-        setVoiceState("saved", "Successfully saved");
-        setStatus("Save ho gaya ✅  Agli visit: " + d.next_visit_due);
+        S.lastRisk = d.risk;
+        S.lastDue = d.next_visit_due;
+        setVoiceState("saved", t("saved_status", { due: d.next_visit_due }));
+        setStatus(t("saved_status", { due: d.next_visit_due }));
         showBanner(d.risk);
         $("confirm-btns").hidden = true;
-        if ($("btn-repeat-q")) { $("btn-repeat-q").hidden = true; }
+        if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
+        if ($("saved-followup")) {
+          $("saved-followup").hidden = false;
+          $("saved-followup").textContent = t("saved_status", { due: d.next_visit_due });
+        }
+        if ($("saved-actions")) { $("saved-actions").hidden = false; }
         if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(null); }
         refreshDash();
 
@@ -461,12 +737,12 @@
           $("refmsg").hidden = true;
           $("refask").hidden = false;
           $("refstatus").textContent = "";
-          var q = "ख़तरे का संकेत है। Referral alert bhejein?";
-          showQuestion(q);
-          ask(q);
+          var rq = t("ref_prompt");
+          showQuestion(rq);
+          ask(rq);
         } else {
           finish();
-          speak("सेव हो गया।");
+          speak(t("saved_status", { due: d.next_visit_due }));
         }
       },
       function () {
@@ -474,13 +750,15 @@
         if (typeof AshaIDB !== "undefined") {
           AshaIDB.addPending(payload).then(function () {
             renderNet(false);
-            setVoiceState("offline", "Queued offline in IndexedDB");
-            setStatus("Offline: confirmed visit queued safely in IndexedDB. Click Sync when online.");
+            setVoiceState("offline", t("offline_queued_status"));
+            setStatus(t("offline_queued_status"));
+            if ($("saved-actions")) { $("saved-actions").hidden = false; }
+            $("confirm-btns").hidden = true;
             finish();
           });
         } else {
-          setVoiceState("offline", "Network unavailable");
-          setStatus("Server nahi mila, save nahi hua.");
+          setVoiceState("offline", t("offline"));
+          setStatus(t("err_save_fail"));
         }
       }
     );
@@ -492,28 +770,34 @@
     S.answering = null;
     S.parts = [];
     S.lastQuestion = "";
+    S.lastQuestionObj = null;
+    S.lastReadbackObj = null;
     if ($("dup-picker")) { $("dup-picker").hidden = true; }
-    if ($("btn-repeat-q")) { $("btn-repeat-q").hidden = true; }
+    if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
   }
 
   function discardVisit() {
     finish();
+    S.lastRisk = null;
+    S.lastNotes = [];
     $("confirm").hidden = true;
     $("refcard").hidden = true;
     $("question").hidden = true;
+    if ($("saved-actions")) { $("saved-actions").hidden = true; }
+    if ($("saved-followup")) { $("saved-followup").hidden = true; }
     if ($("manual-edit")) { $("manual-edit").hidden = true; }
+    if ($("transcript-box")) { $("transcript-box").hidden = true; }
     $("said").textContent = "—";
-    setVoiceState("ready", "Ready to listen");
-    setStatus("Draft discarded. Mic dabayein aur bolein.");
+    setVoiceState("ready");
+    setStatus(t("ready_status"));
     if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(null); }
   }
 
   function skipReferral() {
     api("/api/referrals/decline", { visit_id: S.visitId, reason: "Worker declined referral" }).then(refreshDash, function () {});
-    $("refstatus").textContent = "Referral declined and logged.";
+    $("refstatus").textContent = t("ref_declined");
     $("refask").hidden = true;
     finish();
-    speak("ठीक है।");
   }
 
   function getPos() {
@@ -530,7 +814,7 @@
   function sendReferral() {
     var st = store("asha") || {};
     $("refask").hidden = true;
-    $("refstatus").textContent = "Preparing referral & checking GPS location…";
+    $("refstatus").textContent = t("ref_preparing");
     getPos().then(function (pos) {
       return api("/api/referrals", {
         visit_id: S.visitId,
@@ -545,13 +829,12 @@
       function (r) {
         $("refmsg").hidden = false;
         $("refmsg").textContent = r.data.message || r.data.error;
-        $("refstatus").textContent = "Status: " + (r.data.delivery || "") +
-          (r.data.maps_link ? "" : " (GPS unavailable: village/landmark included in message)");
+        $("refstatus").textContent = (r.data.delivery || "") +
+          (r.data.maps_link ? "" : " (GPS unavailable: village/landmark included)");
         finish();
         refreshDash();
-        speak("रेफ़रल अलर्ट तैयार है।");
       },
-      function () { $("refstatus").textContent = "Server unavailable; referral could not be prepared."; }
+      function () { $("refstatus").textContent = t("err_save_fail"); }
     );
   }
 
@@ -566,7 +849,7 @@
         renderReferralsSection();
       },
       function () {
-        if ($("list")) { $("list").textContent = "Dashboard could not load (offline)."; }
+        if ($("list")) { $("list").textContent = t("offline"); }
       }
     );
   }
@@ -576,14 +859,14 @@
     var st = DASH.stats || {};
     var qn = $("qn") ? $("qn").textContent : "0";
     $("kpi-grid").innerHTML = [
-      ["Total Patients", st.total_patients || 0, ""],
-      ["Total Visits", st.total_visits || 0, ""],
-      ["Urgent Cases", st.urgent_count || 0, "red"],
-      ["Due Today", st.today_count || 0, "yellow"],
-      ["Overdue Follow-ups", st.overdue_count || 0, "red"],
-      ["Pending Referrals", st.pending_referrals || 0, "yellow"],
-      ["Completed Tasks", st.completed_count || 0, "green"],
-      ["Offline Queue", qn, ""]
+      [t("kpi_patients"), st.total_patients || 0, ""],
+      [t("kpi_visits"), st.total_visits || 0, ""],
+      [t("kpi_urgent"), st.urgent_count || 0, "red"],
+      [t("kpi_today"), st.today_count || 0, "yellow"],
+      [t("kpi_overdue"), st.overdue_count || 0, "red"],
+      [t("kpi_referrals"), st.pending_referrals || 0, "yellow"],
+      [t("kpi_completed"), st.completed_count || 0, "green"],
+      [t("kpi_queue"), qn, ""]
     ].map(function (k) {
       return '<div class="kpi ' + k[2] + '"><div class="val">' + esc(k[1]) + '</div><div class="lbl">' + esc(k[0]) + "</div></div>";
     }).join("");
@@ -598,54 +881,50 @@
       return '<span class="dist-pill" style="background:' + d[2] + '">' + d[0] + ": " + d[1] + "</span>";
     }).join("");
 
-    $("tabs").innerHTML = TABS.map(function (t) {
-      var n = (DASH[t[0]] || []).length;
-      return '<button class="tab' + (S.tab === t[0] ? " active" : "") + '" data-t="' + t[0] + '">' + t[1] + " (" + n + ")</button>";
+    $("tabs").innerHTML = TABS.map(function (tb) {
+      var n = (DASH[tb[0]] || []).length;
+      return '<button class="tab' + (S.tab === tb[0] ? " active" : "") + '" data-t="' + tb[0] + '">' + esc(t(tb[1])) + " (" + n + ")</button>";
     }).join("");
 
     var items = DASH[S.tab] || [];
     $("list").innerHTML = items.length
       ? items.map(S.tab === "referrals" ? refItem : taskItem).join("")
-      : '<p class="muted">No items in this category.</p>';
+      : '<p class="muted">' + esc(t("no_items")) + "</p>";
 
     var rv = DASH.recent_visits || [];
     if (rv.length) {
       $("activity-list").innerHTML = rv.map(function (v) {
-        var bp = v.bp_not_taken ? "not taken" : (v.bp_systolic ? v.bp_systolic + "/" + v.bp_diastolic : "—");
+        var bp = v.bp_not_taken ? t("not_taken") : (v.bp_systolic ? v.bp_systolic + "/" + v.bp_diastolic : "—");
         return '<div class="item ' + esc(v.risk) + '"><b>' + esc(v.name) + "</b> (" + esc(v.patient_code || "ID #" + v.patient_id) + ") · " +
-          esc(v.pregnancy_month != null ? v.pregnancy_month + "m" : "—") +
-          "<small>Visit: " + esc(v.created_at) + " · BP: " + esc(bp) + " · Risk: " + esc(v.risk.toUpperCase()) +
-          " · Follow-up: " + esc(v.followup_status || "none") + "</small></div>";
+          esc(v.pregnancy_month != null ? t("months_unit", { n: v.pregnancy_month }) : "—") +
+          "<small>" + esc(v.created_at) + " · BP: " + esc(bp) + " · Risk: " + esc(v.risk.toUpperCase()) +
+          " · Follow-up: " + esc(v.followup_status || "—") + "</small></div>";
       }).join("");
     } else {
-      var act = DASH.activity || [];
-      $("activity-list").innerHTML = act.length
-        ? act.map(function (a) { return "<div>• " + esc(a.summary) + " <small>(" + esc(a.created_at) + ")</small></div>"; }).join("")
-        : '<p class="muted">No recent activity.</p>';
+      $("activity-list").innerHTML = '<p class="muted">' + esc(t("no_items")) + "</p>";
     }
   }
 
-  function taskItem(t) {
-    var bp = t.bp_not_taken ? "not taken" : (t.bp_systolic ? t.bp_systolic + "/" + t.bp_diastolic : "—");
-    var prio = { red: "Urgent", yellow: "Caution", green: "Routine", incomplete: "Incomplete" }[t.risk] || t.risk;
-    return '<div class="item ' + esc(t.risk) + '"><b>' + esc(t.name) + "</b> · " + esc(t.pregnancy_month || "—") +
-      " months · <span>[" + esc(prio) + "]</span>" +
-      "<small>BP: " + bp + " · Previous visit: " + esc(t.visit_date || "—") + " · Due: " + esc(t.due_date) + " · Status: " + esc(t.status) + "</small>" +
+  function taskItem(tk) {
+    var bp = tk.bp_not_taken ? t("not_taken") : (tk.bp_systolic ? tk.bp_systolic + "/" + tk.bp_diastolic : "—");
+    return '<div class="item ' + esc(tk.risk) + '"><b>' + esc(tk.name) + "</b> · " +
+      esc(tk.pregnancy_month != null ? t("months_unit", { n: tk.pregnancy_month }) : "—") +
+      "<small>BP: " + esc(bp) + " · " + esc(tk.visit_date || "—") + " → " + esc(tk.due_date) + " · " + esc(tk.status) + "</small>" +
       '<div class="row row-start">' +
-      (t.status === "open"
-        ? '<button class="chip" data-done="' + t.task_id + '">✅ Mark Completed</button>' +
-          '<button class="chip" data-resched="' + t.task_id + '">📅 +7 Days</button>'
+      (tk.status === "open"
+        ? '<button class="chip" data-done="' + tk.task_id + '">' + esc(t("btn_mark_done")) + "</button>" +
+          '<button class="chip" data-resched="' + tk.task_id + '">' + esc(t("btn_resched")) + "</button>"
         : "") +
-      (t.patient_id ? '<button class="chip" data-jump-pid="' + t.patient_id + '">👩 View Patient</button>' : "") +
+      (tk.patient_id ? '<button class="chip" data-jump-pid="' + tk.patient_id + '">' + esc(t("btn_view_patient")) + "</button>" : "") +
       "</div></div>";
   }
 
   function formatRefStatus(r) {
-    if (r.status === "pending") { return "Prepared (Awaiting Confirmation)"; }
-    if (r.status === "sent") { return "Sent (Confirmed)"; }
-    if (r.status === "acknowledged") { return "Acknowledged"; }
-    if (r.status === "completed") { return "Completed"; }
-    if (r.status === "declined") { return "Declined"; }
+    if (r.status === "pending") { return t("st_pending"); }
+    if (r.status === "sent") { return t("st_sent"); }
+    if (r.status === "acknowledged") { return t("st_acknowledged"); }
+    if (r.status === "completed") { return t("st_completed"); }
+    if (r.status === "declined") { return t("st_declined"); }
     return r.status || "Draft";
   }
 
@@ -653,28 +932,30 @@
     var stLabel = formatRefStatus(r);
     var isDeclined = r.status === "declined";
     return '<div class="item ' + (isDeclined ? "incomplete" : "red") + '"><b>' + esc(r.name) + "</b> · <strong>" + esc(stLabel) + "</strong>" +
-      "<small>Delivery: " + esc(r.delivery || "preview only") + " · " + esc(r.created_at || "") + "</small>" +
-      (r.maps_link ? '<small><a href="' + esc(r.maps_link) + '" target="_blank" rel="noopener">📍 Open Google Maps</a></small>' : "") +
+      "<small>" + esc(r.delivery || "") + " · " + esc(r.created_at || "") + "</small>" +
+      (r.maps_link ? '<small><a href="' + esc(r.maps_link) + '" target="_blank" rel="noopener">' + esc(t("open_maps")) + "</a></small>" : "") +
       (r.message ? '<pre class="pre">' + esc(r.message) + "</pre>" : "") +
       '<div class="row row-start">' +
-      (r.status === "pending" || r.status === "sent" ? '<button class="chip" data-ack="' + r.id + '">Acknowledge</button>' : "") +
-      (r.status === "acknowledged" ? '<button class="chip" data-ref-done="' + r.id + '">Mark Completed</button>' : "") +
-      (r.patient_id ? '<button class="chip" data-jump-pid="' + r.patient_id + '">👩 View Patient</button>' : "") +
+      (r.status === "pending" || r.status === "sent" ? '<button class="chip" data-ack="' + r.id + '">' + esc(t("btn_ack")) + "</button>" : "") +
+      (r.status === "acknowledged" ? '<button class="chip" data-ref-done="' + r.id + '">' + esc(t("btn_ref_done")) + "</button>" : "") +
+      (r.patient_id ? '<button class="chip" data-jump-pid="' + r.patient_id + '">' + esc(t("btn_view_patient")) + "</button>" : "") +
       "</div></div>";
   }
 
   function renderAlertsSection() {
     if (!DASH || !$("alerts-list")) { return; }
     var alerts = DASH.alerts || [];
+    var lk = langKey();
     $("alerts-list").innerHTML = alerts.length
       ? alerts.map(function (a) {
-          var lbl = a.level === "red" ? "URGENT REVIEW REQUIRED" : (a.level === "yellow" ? "CAUTION" : a.level.toUpperCase());
-          return '<div class="item ' + esc(a.level) + '"><b>' + esc(a.name) + "</b> · <strong>" + esc(lbl) + "</strong> [" + esc(a.rule_id || "") + "]" +
-            "<small>Reason: " + esc(a.reason_en) + " | BP: " + esc(a.bp_systolic || "—") + "/" + esc(a.bp_diastolic || "—") +
-            " | Recorded: " + esc(a.created_at || "—") + "</small>" +
-            "<small>Recommended action: " + esc(a.message_hi) + "</small></div>";
+          var lvlTxt = a.level === "red" ? t("risk_red") : (a.level === "yellow" ? t("risk_yellow") : a.level.toUpperCase());
+          var msg = lk === "en" ? (a.reason_en || a.message_hi) : (a.message_hi || a.reason_en);
+          return '<div class="item ' + esc(a.level) + '"><b>' + esc(a.name) + "</b> · <strong>" + esc(lvlTxt) + "</strong> [" + esc(a.rule_id || "") + "]" +
+            "<small>" + esc(a.reason_en) + " | BP: " + esc(a.bp_systolic || "—") + "/" + esc(a.bp_diastolic || "—") +
+            " | " + esc(a.created_at || "—") + "</small>" +
+            "<small>" + esc(msg) + "</small></div>";
         }).join("")
-      : '<p class="muted">No risk alerts recorded yet.</p>';
+      : '<p class="muted">' + esc(t("no_items")) + "</p>";
   }
 
   function loadRules() {
@@ -693,26 +974,24 @@
     var items = DASH[S.fuTab] || [];
     var q = ($("fu-search") && $("fu-search").value || "").trim().toLowerCase();
     var rf = ($("fu-filter-risk") && $("fu-filter-risk").value) || "";
-    items = items.filter(function (t) {
-      if (rf && t.risk !== rf) { return false; }
-      if (q && (t.name || "").toLowerCase().indexOf(q) === -1 && (t.village || "").toLowerCase().indexOf(q) === -1) { return false; }
+    items = items.filter(function (tk) {
+      if (rf && tk.risk !== rf) { return false; }
+      if (q && (tk.name || "").toLowerCase().indexOf(q) === -1 && (tk.village || "").toLowerCase().indexOf(q) === -1) { return false; }
       return true;
     });
     $("fu-list").innerHTML = items.length
       ? items.map(taskItem).join("")
-      : '<p class="muted">No tasks match the selected filters.</p>';
+      : '<p class="muted">' + esc(t("no_items")) + "</p>";
   }
 
   function renderReferralsSection() {
     if (!DASH || !$("ref-list")) { return; }
     var refs = DASH.referrals || [];
     var sf = ($("ref-filter-status") && $("ref-filter-status").value) || "";
-    if (sf) {
-      refs = refs.filter(function (r) { return r.status === sf; });
-    }
+    if (sf) { refs = refs.filter(function (r) { return r.status === sf; }); }
     $("ref-list").innerHTML = refs.length
       ? refs.map(refItem).join("")
-      : '<p class="muted">No referrals match the selected filter.</p>';
+      : '<p class="muted">' + esc(t("no_items")) + "</p>";
   }
 
   /* ---------- patients ---------- */
@@ -731,14 +1010,15 @@
 
     $("patients-list").innerHTML = filtered.length
       ? filtered.map(function (p) {
-          var bp = p.latest_bp_not_taken ? "not taken" : (p.latest_bp_sys ? p.latest_bp_sys + "/" + p.latest_bp_dia : "—");
-          var syms = (p.latest_symptoms || []).join(", ") || "none";
+          var bp = p.latest_bp_not_taken ? t("not_taken") : (p.latest_bp_sys ? p.latest_bp_sys + "/" + p.latest_bp_dia : "—");
+          var syms = (p.latest_symptoms || []).map(function (s) { return symName(s); }).join(", ") || t("none_recorded");
+          var mo = p.pregnancy_month != null ? t("months_unit", { n: p.pregnancy_month }) : "—";
           return '<div class="item ' + esc(p.latest_risk || "incomplete") + '"><b>' + esc(p.name) + "</b> (" + esc(p.patient_code) + ")" +
-            "<small>Village: " + esc(p.village || "—") + " · Duration: " + esc(p.pregnancy_month || "—") + "m · Latest BP: " + esc(bp) + "</small>" +
-            "<small>Symptoms: " + esc(syms) + " · Next Follow-up: " + esc(p.next_due_date || "none") + " · Visits: " + esc(p.visit_count || 0) + "</small>" +
-            '<div class="row row-start"><button class="chip" data-view-pid="' + p.id + '">View Profile &amp; Timeline</button></div></div>';
+            "<small>" + esc(t("lbl_worker_village")) + ": " + esc(p.village || "—") + " · " + esc(mo) + " · BP: " + esc(bp) + "</small>" +
+            "<small>" + esc(t("fld_symptoms")) + ": " + esc(syms) + " · " + esc(p.next_due_date || "—") + "</small>" +
+            '<div class="row row-start"><button class="chip" data-view-pid="' + p.id + '">' + esc(t("btn_view_profile")) + "</button></div></div>";
         }).join("")
-      : '<p class="muted">No matching patients found.</p>';
+      : '<p class="muted">' + esc(t("no_items")) + "</p>";
   }
 
   function loadPatients(q) {
@@ -761,11 +1041,12 @@
 
       var timeline = [];
       visits.forEach(function (v) {
-        var bp = v.bp_not_taken ? "not taken" : esc(v.bp_systolic) + "/" + esc(v.bp_diastolic);
-        timeline.push({ ts: v.created_at, kind: v.risk, title: "Visit (" + v.risk.toUpperCase() + ")", detail: "Month " + v.pregnancy_month + " · BP " + bp + " · Symptoms: " + ((v.symptoms || []).join(", ") || "none") });
+        var bp = v.bp_not_taken ? t("not_taken") : esc(v.bp_systolic) + "/" + esc(v.bp_diastolic);
+        var syms = (v.symptoms || []).map(function (s) { return symName(s); }).join(", ") || t("none_recorded");
+        timeline.push({ ts: v.created_at, kind: v.risk, title: "Visit (" + v.risk.toUpperCase() + ")", detail: t("months_unit", { n: v.pregnancy_month }) + " · BP " + bp + " · " + syms });
       });
-      tasks.forEach(function (t) {
-        timeline.push({ ts: t.due_date, kind: t.risk || "green", title: "Follow-up (" + t.status + ")", detail: "Due: " + t.due_date });
+      tasks.forEach(function (tk) {
+        timeline.push({ ts: tk.due_date, kind: tk.risk || "green", title: "Follow-up (" + tk.status + ")", detail: tk.due_date });
       });
       refs.forEach(function (rf) {
         timeline.push({ ts: rf.created_at, kind: rf.status === "declined" ? "incomplete" : "red", title: "Referral (" + formatRefStatus(rf) + ")", detail: rf.delivery || "" });
@@ -774,47 +1055,42 @@
 
       prof.innerHTML =
         '<div class="row"><h3>' + esc(p.name) + " (" + esc(p.patient_code) + ")</h3>" +
-        '<button class="btn btn-sm btn-outline" id="btn-close-prof">Close</button></div>' +
-        '<p class="muted">Village: ' + esc(p.village || "—") + " · Age: " + esc(p.age || "—") + " · Registered: " + esc(p.created_at) + "</p>" +
+        '<button class="btn btn-sm btn-outline" id="btn-close-prof">' + esc(t("btn_cancel")) + "</button></div>" +
+        '<p class="muted">' + esc(t("lbl_worker_village")) + ": " + esc(p.village || "—") + " · " + esc(p.created_at) + "</p>" +
         "<h4>Visit &amp; BP History (" + visits.length + ")</h4>" +
         (visits.length
           ? visits.map(function (v) {
-              return '<div class="item ' + esc(v.risk) + '"><b>Month ' + esc(v.pregnancy_month) + "</b> · BP: " +
-                (v.bp_not_taken ? "not taken" : esc(v.bp_systolic) + "/" + esc(v.bp_diastolic)) +
-                "<small>Symptoms: " + esc((v.symptoms || []).join(", ") || "none") + " · " + esc(v.created_at) + "</small></div>";
+              return '<div class="item ' + esc(v.risk) + '"><b>' + esc(t("months_unit", { n: v.pregnancy_month })) + "</b> · BP: " +
+                (v.bp_not_taken ? t("not_taken") : esc(v.bp_systolic) + "/" + esc(v.bp_diastolic)) +
+                "<small>" + esc(t("fld_symptoms")) + ": " + esc((v.symptoms || []).map(function (s) { return symName(s); }).join(", ") || t("none_recorded")) + " · " + esc(v.created_at) + "</small></div>";
             }).join("")
-          : '<p class="muted">No visits recorded yet.</p>') +
-        "<h4>Referral History (" + refs.length + ")</h4>" +
-        (refs.length
-          ? refs.map(function (rf) {
-              return '<div class="item red"><b>' + esc(formatRefStatus(rf)) + "</b><small>" + esc(rf.delivery || "") + " · " + esc(rf.created_at) + "</small></div>";
-            }).join("")
-          : '<p class="muted">No referrals recorded.</p>') +
+          : '<p class="muted">' + esc(t("no_items")) + "</p>") +
         "<h4>Patient Timeline (" + timeline.length + ")</h4>" +
         (timeline.length
           ? timeline.map(function (ev) {
               return '<div class="item ' + esc(ev.kind) + '"><b>' + esc(ev.title) + "</b><small>" + esc(ev.detail) + " · " + esc(ev.ts) + "</small></div>";
             }).join("")
-          : '<p class="muted">No timeline events yet.</p>');
+          : '<p class="muted">' + esc(t("no_items")) + "</p>");
 
-      if ($("btn-close-prof")) {
-        $("btn-close-prof").onclick = function () { prof.hidden = true; };
-      }
+      if ($("btn-close-prof")) { $("btn-close-prof").onclick = function () { prof.hidden = true; }; }
     });
   }
 
   /* ---------- offline queue + sync ---------- */
   function renderNet(force) {
     var online = (typeof force === "boolean") ? force : navigator.onLine;
-    $("b-net").textContent = online ? "online" : "offline";
+    $("b-net").textContent = online ? t("online") : t("offline");
     $("b-net").className = "badge " + (online ? "on" : "off");
     if ($("conn-pill")) {
-      $("conn-pill").textContent = online ? "Online" : "Offline";
+      $("conn-pill").textContent = online ? t("online") : t("offline");
       $("conn-pill").className = "pill " + (online ? "online" : "offline");
     }
     if (typeof AshaIDB !== "undefined") {
       AshaIDB.getPending().then(function (q) {
         if ($("qn")) { $("qn").textContent = String(q.length); }
+        if ($("sync")) {
+          $("sync").innerHTML = esc(t("sync_btn", { n: q.length })).replace(String(q.length), '<span id="qn">' + q.length + "</span>");
+        }
       });
     }
   }
@@ -822,8 +1098,8 @@
   function syncQueue() {
     if (typeof AshaIDB === "undefined") { return; }
     AshaIDB.getPending().then(function (items) {
-      if (!items.length) { return setStatus("Sync ke liye kuch nahi (Queue empty)."); }
-      setStatus("Syncing " + items.length + " offline record(s)…");
+      if (!items.length) { return setStatus(t("no_items")); }
+      setStatus("Syncing " + items.length + "…");
       var chain = Promise.resolve();
       items.forEach(function (item) {
         chain = chain.then(function () {
@@ -835,7 +1111,7 @@
       chain.then(function () {
         renderNet();
         refreshDash();
-        setStatus("Offline records synced ✅");
+        setStatus("Synced ✅");
       });
     });
   }
@@ -847,6 +1123,9 @@
         if (reg && reg.update) { reg.update().catch(function () {}); }
       }).catch(function () {});
     }
+
+    var savedLang = store("asha_lang");
+    if (savedLang && $("lang")) { $("lang").value = savedLang; }
 
     document.querySelectorAll("[data-nav]").forEach(function (btn) {
       btn.onclick = function () { showSection(btn.getAttribute("data-nav")); };
@@ -865,11 +1144,11 @@
       }
     });
 
-    if ($("lang")) { $("lang").addEventListener("change", updateLangUI); }
+    if ($("lang")) { $("lang").addEventListener("change", applyI18n); }
     if ($("s-lang")) {
       $("s-lang").addEventListener("change", function () {
         if ($("lang")) { $("lang").value = $("s-lang").value; }
-        updateLangUI();
+        applyI18n();
       });
     }
     if ($("s-auto-listen") && $("auto")) {
@@ -877,19 +1156,25 @@
       $("s-auto-listen").addEventListener("change", function () { $("auto").checked = $("s-auto-listen").checked; });
       $("auto").addEventListener("change", function () { $("s-auto-listen").checked = $("auto").checked; });
     }
-    updateLangUI();
+
+    applyI18n();
     checkMicPermission();
 
     if (!SR && $("support")) { $("support").hidden = false; }
-    $("mic").onclick = function () { listen(); };
-    $("btn-stop").onclick = stopListening;
-    $("btn-retry").onclick = listen;
+    $("mic").onclick = function () { listen(true); };
+    if ($("btn-stop")) { $("btn-stop").onclick = stopListening; }
+    if ($("btn-retry")) { $("btn-retry").onclick = function () { listen(true); }; }
+    if ($("btn-speak-answer")) { $("btn-speak-answer").onclick = function () { listen(true); }; }
+    if ($("btn-diag-mic")) { $("btn-diag-mic").onclick = startMicDiag; }
+    if ($("btn-diag-stop")) { $("btn-diag-stop").onclick = stopMicDiag; }
     if ($("btn-repeat-q")) {
       $("btn-repeat-q").onclick = function () { if (S.lastQuestion) { speak(S.lastQuestion); } };
     }
-    if ($("btn-speak-again")) {
-      $("btn-speak-again").onclick = function () { discardVisit(); listen(); };
+    if ($("btn-not-measured")) {
+      $("btn-not-measured").onclick = function () { handle("BP not taken"); };
     }
+    if ($("btn-next-visit")) { $("btn-next-visit").onclick = discardVisit; }
+
     $("go").onclick = function () { var v = $("typed").value; $("typed").value = ""; handle(v); };
     $("typed").addEventListener("keydown", function (e) { if (e.key === "Enter") { $("go").onclick(); } });
 
@@ -904,9 +1189,9 @@
       $("edit-dia").value = S.draft.bp_diastolic || "";
       if ($("edit-symptoms")) {
         var cur = S.draft.symptoms || [];
-        $("edit-symptoms").innerHTML = Object.keys(SYM_HI).map(function (code) {
+        $("edit-symptoms").innerHTML = SYM_CODES.map(function (code) {
           var chk = cur.indexOf(code) >= 0 ? " checked" : "";
-          return '<label><input type="checkbox" value="' + code + '"' + chk + "> " + esc(SYM_HI[code]) + "</label>";
+          return '<label><input type="checkbox" value="' + code + '"' + chk + "> " + esc(symName(code)) + "</label>";
         }).join("");
       }
     };
@@ -920,12 +1205,11 @@
       var dia = $("edit-dia").value ? parseInt($("edit-dia").value, 10) : null;
 
       var errs = [];
-      if (!nm) { errs.push("Patient name is required."); }
-      if (mo !== null && (mo < 1 || mo > 9)) { errs.push("Pregnancy duration must be between 1 and 9 months."); }
-      if ((sys !== null && dia === null) || (sys === null && dia !== null)) { errs.push("Enter both Systolic and Diastolic BP, or leave both blank."); }
+      if (!nm) { errs.push(t("err_name_req")); }
+      if (mo !== null && (mo < 1 || mo > 9)) { errs.push(t("err_month_range")); }
+      if ((sys !== null && dia === null) || (sys === null && dia !== null)) { errs.push(t("err_bp_pair")); }
       if (sys !== null && dia !== null) {
-        if (sys < 40 || sys > 280 || dia < 20 || dia > 180) { errs.push("BP out of valid range (Systolic 40-280, Diastolic 20-180)."); }
-        else if (sys <= dia) { errs.push("Systolic BP must be higher than Diastolic BP."); }
+        if (sys < 40 || sys > 280 || dia < 20 || dia > 180 || sys <= dia) { errs.push(t("err_bp_range")); }
       }
       if (errs.length) {
         if (errEl) { errEl.hidden = false; errEl.textContent = errs.join(" "); }
@@ -944,12 +1228,13 @@
         S.draft.symptoms = picked;
       }
       $("manual-edit").hidden = true;
-      renderFields(S.draft, []);
+      renderFields(S.draft, S.lastNotes);
       var risk = typeof AshaLocalParser !== "undefined" ? AshaLocalParser.checkRisk(S.draft) : { level: "incomplete", alerts: [] };
+      S.lastRisk = risk;
       showBanner(risk);
     };
     $("btn-readback").onclick = function () { if (S.lastReadback) { speak(S.lastReadback); } };
-    $("btn-discard").onclick = discardVisit;
+    if ($("btn-discard")) { $("btn-discard").onclick = discardVisit; }
 
     $("ref-yes").onclick = sendReferral;
     $("ref-no").onclick = skipReferral;
@@ -970,14 +1255,14 @@
     });
 
     $("tabs").onclick = function (e) {
-      var t = e.target.getAttribute && e.target.getAttribute("data-t");
-      if (t) { S.tab = t; renderDash(); }
+      var tabId = e.target.getAttribute && e.target.getAttribute("data-t");
+      if (tabId) { S.tab = tabId; renderDash(); }
     };
     $("fu-tabs").onclick = function (e) {
-      var t = e.target.getAttribute && e.target.getAttribute("data-fu");
-      if (t) {
-        S.fuTab = t;
-        document.querySelectorAll("[data-fu]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-fu") === t); });
+      var tabId = e.target.getAttribute && e.target.getAttribute("data-fu");
+      if (tabId) {
+        S.fuTab = tabId;
+        document.querySelectorAll("[data-fu]").forEach(function (x) { x.classList.toggle("active", x.getAttribute("data-fu") === tabId); });
         renderFollowupsSection();
       }
     };
@@ -1018,15 +1303,15 @@
       var age = $("p-age").value ? parseInt($("p-age").value, 10) : null;
       var errEl = $("p-err");
       if (!name) {
-        if (errEl) { errEl.hidden = false; errEl.textContent = "Patient name is required."; }
+        if (errEl) { errEl.hidden = false; errEl.textContent = t("err_name_req"); }
         return;
       }
       if (mo !== null && (mo < 1 || mo > 9)) {
-        if (errEl) { errEl.hidden = false; errEl.textContent = "Pregnancy duration must be 1–9 months."; }
+        if (errEl) { errEl.hidden = false; errEl.textContent = t("err_month_range"); }
         return;
       }
       if (age !== null && (age < 15 || age > 55)) {
-        if (errEl) { errEl.hidden = false; errEl.textContent = "Age must be between 15 and 55."; }
+        if (errEl) { errEl.hidden = false; errEl.textContent = t("err_age_range"); }
         return;
       }
       if (errEl) { errEl.hidden = true; }
@@ -1094,6 +1379,6 @@
     refreshDash();
   }
 
-  window.__asha = { S: S, handle: handle, save: save, esc: esc };
+  window.__asha = { S: S, handle: handle, save: save, esc: esc, applyI18n: applyI18n };
   init();
 })();

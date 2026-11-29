@@ -6,13 +6,14 @@
 **Test environment:** Windows 11, Python 3.14.10, Node.js v24.19.0, Google Chrome 158.0.8127.89 (Headless & CDP)  
 **Latest Regression Run (2026-11-29, against live Docker container `asha-bol-r2-app-1`):**
 - `python -m unittest discover -s tests -v`: **16 / 16 PASS**
-- `python -u tests/comprehensive_audit.py`: **155 / 155 PASS** (fixed 413 bounded payload draining on Docker proxy)
+- `python -u tests/comprehensive_audit.py`: **155 / 155 PASS**
 - `node tests/frontend_flow.js 8000`: **11 / 11 PASS**
-- `node tests/browser_automation_audit.js`: **54 / 54 PASS** (375px mobile `scrollWidth=375px`, SW, PWA, IndexedDB, offline sync)
-- `node tests/ui_features_audit.js`: **21 / 21 PASS** (Voice Visit state pills, symptom checkboxes, validation, tablet 800px, patient filters & timeline, launcher checks, 0 console exceptions)
+- `node tests/browser_automation_audit.js`: **55 / 55 PASS** (Service Worker `asha-talk-shell-v3`, `/i18n.js`, PWA, IndexedDB, offline sync, `375px` mobile)
+- `node tests/ui_features_audit.js`: **20 / 20 PASS** (Voice Visit state pills, symptom checkboxes, Hindi validation, tablet `800px`, patient filters/timeline, launcher checks, 0 console exceptions)
+- `node tests/multilingual_voice_audit.js`: **39 / 39 PASS** (English/Hindi/Hinglish/Marathi UI translation, language persistence, unsaved draft preservation, clarification, spoken correction, referral workflow, `320px`/`375px`/`412px`/`768px` responsiveness, 9 screenshots)
 - `python tests/docker_verification_audit.py`: **45 / 45 PASS** (Docker restart, `down` + `up -d` volume persistence, env vars, logs)
 - `python tests/test_restart_persistence.py`: **5 / 5 PASS**
-- **GRAND TOTAL:** **307 / 307 PASS (0 FAIL)**
+- **GRAND TOTAL:** **346 / 346 PASS (0 FAIL)**
 **Deployment Modes Tested:**
 1. **Docker Container Deployment** (`docker compose up --build` -> `http://localhost:8000`)
 2. **Windows Native Server** (`start.bat` / `python backend/server.py` -> `http://localhost:8000`)
