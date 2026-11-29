@@ -24,18 +24,22 @@ ASHA Talk lets the ASHA worker speak naturally in Hindi, Hinglish, Marathi, or E
 - **Optional Integrations**: Anthropic API (`ANTHROPIC_API_KEY`) for AI extraction; Telegram Bot API (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`) for test referral delivery.
 
 ## Startup Instructions
-### Option 1: Docker (Recommended)
-```bash
-docker compose up --build
-```
-Then open **http://localhost:8000** in Google Chrome. Data is automatically persisted to the `asha_data` volume at `/data/asha.db`.
+### Option 1: Docker One-Click Launcher (Recommended on Windows)
+Double-click [`start-docker.bat`](start-docker.bat) (or run it in terminal). It automatically:
+- Checks Docker & starts Docker Desktop if needed
+- Safely handles port `8000` conflicts
+- Builds and starts the container (`docker compose up --build -d`) while preserving `asha_data`
+- Waits for `/healthz` and opens **http://localhost:8000** in your browser
 
-### Option 2: Windows Quick Start
-Double-click `start.bat` or run:
-```bat
-start.bat
+To stop safely without deleting database records, double-click [`stop-docker.bat`](stop-docker.bat) (`docker compose down`, never `-v`).
+
+Or run manually:
+```bash
+docker compose up --build -d
 ```
-Automatically launches the server and opens your browser.
+
+### Option 2: Windows Python Quick Start
+Double-click [`start.bat`](start.bat) to start the local Python server without Docker.
 
 ### Option 3: Python Directly
 ```bash
@@ -44,22 +48,15 @@ python backend/server.py
 Open **http://localhost:8000** in Google Chrome.
 
 ## Testing & Verification Status
-All 281 automated test assertions pass across native and Docker environments:
+All **307 automated checks** pass across backend, frontend, Chrome CDP, and Docker:
 ```bash
-# 1. Native Python unit tests (16 passed)
-python -m unittest discover -s tests -v
-
-# 2. Comprehensive HTTP API & parser audit (155 passed)
-python tests/comprehensive_audit.py
-
-# 3. Headless Chrome CDP browser & PWA audit (54 passed)
-node tests/browser_automation_audit.js
-
-# 4. Frontend state machine flow test (11 passed)
-node tests/frontend_flow.js 8000
-
-# 5. Docker volume persistence & lifecycle verification (45 passed)
-python tests/docker_verification_audit.py
+python -m unittest discover -s tests -v   # 16 passed
+python -u tests/comprehensive_audit.py    # 155 passed (against Docker)
+node tests/frontend_flow.js 8000          # 11 passed (against Docker)
+node tests/browser_automation_audit.js    # 54 passed (against Docker)
+node tests/ui_features_audit.js           # 21 passed (against Docker)
+python tests/docker_verification_audit.py # 45 passed (Docker lifecycle & volume)
+python tests/test_restart_persistence.py  # 5 passed (native SQLite)
 ```
 See [TEST_REPORT.md](TEST_REPORT.md) for the full breakdown of **Verified**, **Partially Verified**, and **Unverified** features (including manual Chrome microphone/PWA/IndexedDB checks and Docker build).
 

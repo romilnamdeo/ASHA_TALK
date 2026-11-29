@@ -10,7 +10,13 @@
 - [x] Redesigned Voice Visit screen (`frontend/index.html`, `frontend/app.js`): added `#mic-perm-pill` permission status, `#state-pill` explicit workflow state indicator, Repeat Question (`#btn-repeat-q`), Speak Again (`#btn-speak-again`), and manual symptom checkboxes (`#edit-symptoms`) with range validation.
 - [x] Improved Dashboard & Patients: 4 quick-action buttons, enriched `recent_visits` SQL query in `backend/db.py`, risk & follow-up filters (`#p-filter-risk`, `#p-filter-fu`), and chronological Patient Timeline in `viewPatient()`.
 - [x] Improved Follow-ups, Referrals & Settings: added follow-up search/priority filter + View Patient jump button, referral status filter + honest delivery labels, synced Settings language & TTS playback speed controls, and honest Language Availability Matrix (not claiming Bengali/Gujarati work when not in parser).
-- [x] Post-polish regression suite passed on 2026-11-29: 16 unit + 155 API + 11 frontend flow + 54 Chrome CDP browser tests + 0 console exceptions.
+### Phase 7 — One-Click Docker Launchers, Bug Fixes & Live Deployment (2026-11-29)
+- [x] Created Git checkpoint (`b6204fe`) before additional changes.
+- [x] Created `start-docker.bat` (auto-detects/launches Docker Desktop, resolves port 8000 conflicts, builds & starts container preserving `asha_data`, waits for `/healthz`, opens browser) and `stop-docker.bat` (safely stops without `-v`).
+- [x] Fixed `backend/server.py` 413 payload draining so >1MB requests never deadlock over Docker network proxy.
+- [x] Fixed `frontend/app.js` voice state pill preservation when `Auto-listen` triggers mic permission error or confirmation listening.
+- [x] Added `tests/ui_features_audit.js` (21/21 PASS) and captured 6 responsive screenshots (`mobile_375px_*`, `tablet_800px_*`, `desktop_1280px_*`).
+- [x] Verified **307 / 307** automated checks passing against the live Docker container, seeded demo data, and launched `http://localhost:8000` in default browser.
 **Environment:** Windows 11, Docker Desktop 4.100.1, Docker Compose v5.7.1, Python 3.14.10, Node.js v24.19.0, Google Chrome 158 (Headless CDP)
 
 ---

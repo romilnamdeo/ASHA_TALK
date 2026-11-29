@@ -194,15 +194,16 @@ async function main() {
     const cacheDetails = await cdp.evaluate(`
       (async () => {
         const keys = await caches.keys();
-        if (!keys.includes('asha-talk-shell-v1')) return { hasCache: false, keys };
-        const cache = await caches.open('asha-talk-shell-v1');
+        const activeKey = keys.find(k => k === 'asha-talk-shell-v2') || keys.find(k => k.startsWith('asha-talk-shell-'));
+        if (!activeKey) return { hasCache: false, keys, urls: [] };
+        const cache = await caches.open(activeKey);
         const reqs = await cache.keys();
         const urls = reqs.map(r => new URL(r.url).pathname);
-        return { hasCache: true, keys, urls };
+        return { hasCache: true, activeKey, keys, urls };
       })()
     `);
 
-    ok('Cache "asha-talk-shell-v1" created', cacheDetails.hasCache === true);
+    ok('Cache "asha-talk-shell-v2" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v2' && !cacheDetails.keys.includes('asha-talk-shell-v1'));
     ok('Cache contains /index.html', cacheDetails.urls.includes('/index.html'));
     ok('Cache contains /style.css', cacheDetails.urls.includes('/style.css'));
     ok('Cache contains /app.js', cacheDetails.urls.includes('/app.js'));

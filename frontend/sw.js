@@ -1,5 +1,5 @@
 /* ASHA Talk Service Worker: caches the app shell for offline use. */
-var CACHE_NAME = "asha-talk-shell-v1";
+var CACHE_NAME = "asha-talk-shell-v2";
 var SHELL_URLS = [
   "/",
   "/index.html",
@@ -14,7 +14,13 @@ var SHELL_URLS = [
 self.addEventListener("install", function (e) {
   e.waitUntil(
     caches.open(CACHE_NAME).then(function (cache) {
-      return cache.addAll(SHELL_URLS);
+      return Promise.all(
+        SHELL_URLS.map(function (url) {
+          return fetch(new Request(url, { cache: "reload" })).then(function (resp) {
+            if (resp && resp.ok) { return cache.put(url, resp); }
+          });
+        })
+      );
     })
   );
   self.skipWaiting();
@@ -28,9 +34,10 @@ self.addEventListener("activate", function (e) {
           if (k !== CACHE_NAME) { return caches.delete(k); }
         })
       );
+    }).then(function () {
+      return self.clients.claim();
     })
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", function (e) {
@@ -41,8 +48,10 @@ self.addEventListener("fetch", function (e) {
   e.respondWith(
     fetch(e.request)
       .then(function (resp) {
-        var copy = resp.clone();
-        caches.open(CACHE_NAME).then(function (c) { c.put(e.request, copy); });
+        if (resp && resp.ok) {
+          var copy = resp.clone();
+          caches.open(CACHE_NAME).then(function (c) { c.put(e.request, copy); });
+        }
         return resp;
       })
       .catch(function () {

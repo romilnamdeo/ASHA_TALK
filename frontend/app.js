@@ -171,7 +171,8 @@
     S.lastQuestion = text;
     if ($("btn-repeat-q")) { $("btn-repeat-q").hidden = !text; }
     speak(text, function () {
-      if ($("auto").checked && S.mode !== "idle") { listen(); }
+      var micDenied = $("mic-perm-pill") && $("mic-perm-pill").textContent.indexOf("Denied") >= 0;
+      if ($("auto").checked && S.mode !== "idle" && !micDenied) { listen(); }
     });
   }
 
@@ -204,7 +205,7 @@
     $("mic").classList.add("rec");
     $("btn-stop").hidden = false;
     $("btn-retry").hidden = true;
-    setVoiceState("listening", "Listening…");
+    setVoiceState("listening", S.mode === "confirm" ? "Confirmation required (Listening…)" : (S.mode === "clarify" ? "Missing info (Listening…)" : "Listening…"));
     setStatus("सुन रहे हैं… बोलिए (Listening…)");
 
     var finalTranscript = "";
@@ -226,7 +227,7 @@
     r.onerror = function (e) {
       S.failCount += 1;
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        setVoiceState("denied", "Mic permission denied");
+        if (S.mode === "idle") { setVoiceState("denied", "Mic permission denied"); }
         if ($("mic-perm-pill")) {
           $("mic-perm-pill").className = "pill err-pill";
           $("mic-perm-pill").textContent = "Mic: Denied";
@@ -249,7 +250,9 @@
       $("btn-stop").hidden = true;
       if (!got && $("status").textContent.indexOf("सुन रहे") === 0) {
         S.failCount += 1;
-        setVoiceState("ready", "Ready to listen");
+        if (S.mode === "confirm") { setVoiceState("confirm", "Confirmation required"); }
+        else if (S.mode === "clarify") { setVoiceState("missing", "Missing information"); }
+        else { setVoiceState("ready", "Ready to listen"); }
         setStatus(
           S.failCount >= 2
             ? "Kuch sunai nahi diya. Kripya neeche type karein."
@@ -840,7 +843,9 @@
   /* ---------- init ---------- */
   function init() {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(function () {});
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function (reg) {
+        if (reg && reg.update) { reg.update().catch(function () {}); }
+      }).catch(function () {});
     }
 
     document.querySelectorAll("[data-nav]").forEach(function (btn) {

@@ -318,6 +318,13 @@ class H(BaseHTTPRequestHandler):
         try:
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY_BYTES:
+                # Drain bounded payload so HTTP/1.1 clients (e.g. urllib through Docker proxy) receive 413 without write deadlock
+                rem = min(n, MAX_BODY_BYTES * 2)
+                while rem > 0:
+                    chunk = self.rfile.read(min(rem, 65536))
+                    if not chunk:
+                        break
+                    rem -= len(chunk)
                 return {"__too_large__": True}
             return json.loads(self.rfile.read(n) or b"{}")
         except Exception:
@@ -364,7 +371,15 @@ class H(BaseHTTPRequestHandler):
         u = urlparse(self.path).path
         b = self._body()
         if b.get("__too_large__"):
-            return self._send(413, {"error": "request body too large"})
+            self.close_connection = True
+            data = json.dumps({"error": "request body too large"}).encode()
+            self.send_response(413)
+            self.send_header("Connection", "close")
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
 
         routes = {
             "/api/classify": lambda x: (200, {"kind": vp.classify_confirmation(x.get("text", ""))}),

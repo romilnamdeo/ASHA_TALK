@@ -1,0 +1,172 @@
+/**
+ * ASHA Talk — UI/UX Features, Tablet Responsiveness & Launcher Audit
+ * Runs against live server at http://127.0.0.1:8000 using real Google Chrome CDP.
+ */
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+
+const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CDP_PORT = 9232;
+const BASE_URL = 'http://127.0.0.1:8000';
+const ROOT = path.resolve(__dirname, '..');
+const SCREENSHOT_DIR = path.join(ROOT, 'docs', 'screenshots');
+
+let pass = 0, fail = 0;
+const failures = [];
+function ok(label, cond, detail = '') {
+  if (cond) { pass++; console.log(`  PASS  ${label}${detail ? ' (' + detail + ')' : ''}`); }
+  else { fail++; failures.push(label + (detail ? ': ' + detail : '')); console.log(`  FAIL  ${label}${detail ? ' (' + detail : ''}`); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+class CDPClient {
+  constructor(wsUrl) { this.wsUrl = wsUrl; this.msgId = 1; this.cbs = new Map(); this.errs = []; }
+  async connect() {
+    this.ws = new WebSocket(this.wsUrl);
+    await new Promise((res, rej) => { this.ws.onopen = res; this.ws.onerror = rej; });
+    this.ws.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.method === 'Runtime.exceptionThrown') this.errs.push(m.params.exceptionDetails.text);
+      if (m.id && this.cbs.has(m.id)) {
+        const c = this.cbs.get(m.id); this.cbs.delete(m.id);
+        m.error ? c.reject(new Error(m.error.message || JSON.stringify(m.error))) : c.resolve(m.result);
+      }
+    };
+  }
+  send(method, params = {}) {
+    return new Promise((res, rej) => {
+      const id = this.msgId++;
+      this.cbs.set(id, { resolve: res, reject: rej });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async evalJS(expression) {
+    const r = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result ? r.result.value : undefined;
+  }
+  async screenshot(filePath) {
+    const r = await this.send('Page.captureScreenshot', { format: 'png' });
+    fs.writeFileSync(filePath, Buffer.from(r.data, 'base64'));
+  }
+  close() { try { this.ws.close(); } catch (_) {} }
+}
+
+async function main() {
+  console.log('\n============================================================');
+  console.log('  ASHA Talk — UI/UX, Tablet & Launcher Audit (Chrome CDP)');
+  console.log('============================================================\n');
+
+  if (!fs.existsSync(SCREENSHOT_DIR)) fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  const tempProfile = path.join(process.env.TEMP || 'C:\\temp', `chrome_ui_${Date.now()}`);
+  const chrome = spawn(CHROME_PATH, [
+    '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${tempProfile}`,
+    '--no-first-run', '--no-default-browser-check', `${BASE_URL}/`
+  ]);
+
+  let cdp = null;
+  try {
+    for (let i = 0; i < 20; i++) {
+      await sleep(500);
+      try {
+        const tabs = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`).then(r => r.json());
+        const tab = tabs.find(t => t.url.includes('8000')) || tabs[0];
+        if (tab?.webSocketDebuggerUrl) { cdp = new CDPClient(tab.webSocketDebuggerUrl); await cdp.connect(); break; }
+      } catch (_) {}
+    }
+    if (!cdp) throw new Error('Could not connect to Chrome CDP');
+
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await sleep(1200);
+
+    // Seed demo data
+    await cdp.evalJS("fetch('/api/demo/seed', {method:'POST', body:'{}'}).then(r=>r.json())");
+
+    console.log('--- 1. Voice Visit UI States & Edit Validation ---');
+    const stateText = await cdp.evalJS("document.getElementById('state-pill')?.textContent");
+    ok('State pill initialized', stateText && stateText.includes('Ready to listen'), stateText);
+    const micPill = await cdp.evalJS("document.getElementById('mic-perm-pill')?.textContent");
+    ok('Mic permission pill present', Boolean(micPill), micPill);
+
+    // Click RED demo chip -> confirm state -> open edit -> test validation
+    await cdp.evalJS("document.querySelector('.chip[data-s]').click()");
+    await sleep(600);
+    const confirmState = await cdp.evalJS("document.getElementById('state-pill')?.textContent");
+    ok('State pill updates to Confirmation required', confirmState && confirmState.includes('Confirmation'), confirmState);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'desktop_1280px_visit.png'));
+    ok('Captured desktop_1280px_visit.png', fs.existsSync(path.join(SCREENSHOT_DIR, 'desktop_1280px_visit.png')));
+
+    await cdp.evalJS("document.getElementById('no').click()");
+    const symCount = await cdp.evalJS("document.querySelectorAll('#edit-symptoms input').length");
+    ok('Manual edit renders symptom checkboxes', symCount === 12, `count=${symCount}`);
+    await cdp.evalJS("document.getElementById('edit-month').value='11'; document.getElementById('edit-apply').click()");
+    const errMsg = await cdp.evalJS("document.getElementById('edit-err').textContent");
+    ok('Manual edit rejects invalid month 11', errMsg.includes('1 and 9'), errMsg);
+    await cdp.evalJS("document.getElementById('edit-cancel').click(); document.getElementById('btn-discard').click()");
+
+    console.log('\n--- 2. Dashboard Quick Actions & Tablet 800px ---');
+    await cdp.evalJS("document.querySelector('[data-nav=\"dashboard\"]').click()");
+    await sleep(400);
+    const qaCount = await cdp.evalJS("document.querySelectorAll('.quick-actions button').length");
+    ok('Dashboard has 4 quick action buttons', qaCount === 4);
+    const rvHtml = await cdp.evalJS("document.getElementById('activity-list').innerHTML");
+    ok('Recent activity shows rich visit cards', rvHtml.includes('Risk:') && rvHtml.includes('Follow-up:'));
+
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 1024, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    const tabletOverflow = await cdp.evalJS("document.documentElement.scrollWidth <= 800");
+    ok('Tablet 800px has zero horizontal overflow', tabletOverflow === true);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'tablet_800px_dashboard.png'));
+    ok('Captured tablet_800px_dashboard.png', fs.existsSync(path.join(SCREENSHOT_DIR, 'tablet_800px_dashboard.png')));
+
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+
+    console.log('\n--- 3. Patients Filters & Timeline ---');
+    await cdp.evalJS("document.getElementById('qa-patients').click()");
+    await sleep(500);
+    await cdp.evalJS("document.getElementById('p-filter-risk').value='red'; document.getElementById('p-filter-risk').dispatchEvent(new Event('change'))");
+    await sleep(200);
+    const redCount = await cdp.evalJS("document.querySelectorAll('#patients-list .item.red').length");
+    ok('Patient risk filter shows red patients', redCount >= 1, `red=${redCount}`);
+    await cdp.evalJS("document.querySelector('[data-view-pid]')?.click()");
+    await sleep(400);
+    const profHtml = await cdp.evalJS("document.getElementById('patient-profile').innerHTML");
+    ok('Patient profile renders Patient Timeline', profHtml.includes('Patient Timeline'));
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'desktop_1280px_patients.png'));
+    ok('Captured desktop_1280px_patients.png', fs.existsSync(path.join(SCREENSHOT_DIR, 'desktop_1280px_patients.png')));
+
+    console.log('\n--- 4. Follow-ups, Referrals & Settings ---');
+    await cdp.evalJS("document.querySelector('[data-nav=\"followups\"]').click()");
+    await sleep(300);
+    ok('Follow-up search & priority filter present', await cdp.evalJS("Boolean(document.getElementById('fu-search') && document.getElementById('fu-filter-risk'))"));
+    await cdp.evalJS("document.querySelector('[data-nav=\"referrals\"]').click()");
+    await sleep(300);
+    ok('Referral status filter present', await cdp.evalJS("Boolean(document.getElementById('ref-filter-status'))"));
+    await cdp.evalJS("document.querySelector('[data-nav=\"settings\"]').click()");
+    await sleep(300);
+    const settingsHtml = await cdp.evalJS("document.getElementById('sec-settings').innerHTML");
+    ok('Settings shows honest Bengali/Gujarati status', settingsHtml.includes('Not yet supported in parser'));
+    ok('Zero uncaught browser console exceptions', cdp.errs.length === 0, `errs=${cdp.errs.length}`);
+
+    console.log('\n--- 5. Docker One-Click Launchers ---');
+    const startDocker = fs.readFileSync(path.join(ROOT, 'start-docker.bat'), 'utf8');
+    const stopDocker = fs.readFileSync(path.join(ROOT, 'stop-docker.bat'), 'utf8');
+    ok('start-docker.bat switches to %~dp0', startDocker.includes('cd /d "%~dp0"'));
+    ok('start-docker.bat runs docker compose build --no-cache & up --force-recreate -d', startDocker.includes('docker compose build --no-cache') && startDocker.includes('docker compose up --force-recreate -d'));
+    ok('start-docker.bat checks /healthz before opening browser', startDocker.includes('/healthz') && startDocker.includes('http://localhost:8000'));
+    ok('stop-docker.bat preserves volumes (never uses -v)', stopDocker.includes('docker compose down') && !stopDocker.includes('down -v'));
+  } finally {
+    if (cdp) cdp.close();
+    chrome.kill('SIGKILL');
+  }
+
+  console.log('\n============================================================');
+  console.log(`  TOTAL: ${pass + fail}  PASS: ${pass}  FAIL: ${fail}`);
+  console.log('============================================================\n');
+  process.exit(fail === 0 ? 0 : 1);
+}
+
+main().catch(e => { console.error(e); process.exit(1); });
