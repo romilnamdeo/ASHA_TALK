@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: asha-talk
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: ASHA_DB_PATH
+        value: /tmp/asha.db
+      - key: ASHA_AUTO_SEED
+        value: "1"
+      - key: ASHA_PUBLIC_DEMO
+        value: "1"
+      - key: ASHA_AUTH_REQUIRED
+        value: "0"
+      - key: ANTHROPIC_MODEL
+        value: claude-3-5-haiku-20241022

@@ -18,8 +18,9 @@
 - [x] **Daily Spoken Briefing (`GET /api/briefing`) & BP History SVG Chart (`frontend/charts.js`):** Live DB counts spoken aloud on Dashboard + interactive inline SVG BP trend chart on Patient Profile + `"Read Previous BP"` button.
 - [x] **Analytics, 50-Sentence Benchmark & Export (`backend/analytics.py`, `tests/benchmark_50.json`):** Measured operational telemetry, 50-sentence dev/held-out NLU benchmark (100% dev / 100% held-out), and CSV/JSON export. See [`IMPACT_EVALUATION.md`](IMPACT_EVALUATION.md).
 - [x] **Privacy, Consent, Optional Auth & Modular Offline STT (`backend/auth.py`, `backend/consent.py`, `backend/audit.py`, `backend/speech_provider.py`):** Verbal consent workflow, audit logs, optional PBKDF2+HMAC+CSRF RBAC (`ASHA_AUTH_REQUIRED=1`), and modular STT status/fallback (`501`). See [`PRIVACY_AND_SECURITY.md`](PRIVACY_AND_SECURITY.md) & [`OFFLINE_SPEECH_SETUP.md`](OFFLINE_SPEECH_SETUP.md).
-- [x] Bumped Service Worker cache to `asha-talk-shell-v5` (includes `/commands.js`, `/charts.js`).
-- [x] Verified **387 / 387** automated checks passing (`nextgen_features_audit.py`: 34/34, `multilingual_voice_audit.js`: 49/49, `ui_features_audit.js`: 20/20, `browser_automation_audit.js`: 57/57, `docker_verification_audit.py`: 45/45, `comprehensive_audit.py`: 155/155, `frontend_flow.js`: 11/11, `test_all.py`: 16/16).
+- [x] Bumped Service Worker cache to `asha-talk-shell-v6` (includes `/commands.js`, `/charts.js`).
+- [x] **100-Sentence Unseen Challenge Benchmark & Render Cloud Deployment:** Created `tests/challenge_100.json` (`97.0%` exact record / `97/100`), hardened auth/CSRF/RBAC/429 login throttle/public demo isolation (`ASHA_PUBLIC_DEMO=1`, `ASHA_AUTO_SEED=1`), and added `render.yaml`, `.env.example`, and `RENDER_DEPLOYMENT.md`.
+- [x] Verified **399 / 399** automated checks passing (`nextgen_features_audit.py`: 46/46, `multilingual_voice_audit.js`: 49/49, `ui_features_audit.js`: 20/20, `browser_automation_audit.js`: 57/57, `docker_verification_audit.py`: 45/45, `comprehensive_audit.py`: 155/155, `frontend_flow.js`: 11/11, `test_all.py`: 16/16).
 
 ### Phase 8 — Complete Multilingual UI (en/hi/hinglish/mr) & Simplified Voice Visit (2026-11-29)
 - [x] Created Git checkpoint (`ea448f3`).

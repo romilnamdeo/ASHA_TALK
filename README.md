@@ -48,24 +48,32 @@ python backend/server.py
 ```
 Open **http://localhost:8000** in Google Chrome.
 
+### Option 4: Free Public Cloud Hosting (Render)
+Deploy directly from GitHub using [`render.yaml`](render.yaml) on Render's **Free** Docker Web Service (`ASHA_DB_PATH=/tmp/asha.db`, `ASHA_AUTO_SEED=1`, `ASHA_PUBLIC_DEMO=1`). See [`RENDER_DEPLOYMENT.md`](RENDER_DEPLOYMENT.md) for step-by-step instructions and free-tier ephemeral storage notes.
+
 ## Testing & Verification Status
-All **346 automated checks** pass across backend, frontend, multilingual UI, Chrome CDP, and Docker:
+All **399 automated checks** pass across backend, frontend, 6-language UI, Chrome CDP, security/auth/RBAC, 100-sentence challenge benchmark, and Docker:
 ```bash
-python -m unittest discover -s tests -v    # 16 passed
-python -u tests/comprehensive_audit.py     # 155 passed (against Docker)
-node tests/frontend_flow.js 8000           # 11 passed (against Docker)
-node tests/browser_automation_audit.js     # 55 passed (against Docker)
-node tests/ui_features_audit.js            # 20 passed (against Docker)
-node tests/multilingual_voice_audit.js     # 39 passed (against Docker)
-python tests/docker_verification_audit.py  # 45 passed (Docker lifecycle & volume)
-python tests/test_restart_persistence.py   # 5 passed (native SQLite)
+python tests/test_all.py                    # 16 passed
+python tests/comprehensive_audit.py         # 155 passed (against Docker)
+node tests/frontend_flow.js 8000            # 11 passed (against Docker)
+node tests/browser_automation_audit.js      # 57 passed (against Docker)
+node tests/ui_features_audit.js             # 20 passed (against Docker)
+node tests/multilingual_voice_audit.js      # 49 passed (against Docker)
+python tests/docker_verification_audit.py   # 45 passed (Docker lifecycle & volume)
+python tests/nextgen_features_audit.py      # 46 passed (NLU, bn/gu, Briefing, 100-case challenge, Auth/CSRF/RBAC)
 ```
-See [TEST_REPORT.md](TEST_REPORT.md) for the full breakdown of **Verified**, **Partially Verified**, and **Unverified** features (including manual Chrome microphone/PWA/IndexedDB checks and Docker build).
+See [TEST_REPORT.md](TEST_REPORT.md) for the full breakdown of **Verified**, **Partially Verified**, and **Unverified** features (including physical microphone testing checklist).
 
 ## Documentation
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [API_DOCUMENTATION.md](API_DOCUMENTATION.md)
 - [TEST_REPORT.md](TEST_REPORT.md)
 - [PROGRESS.md](PROGRESS.md)
+- [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md)
+- [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md)
+- [IMPACT_EVALUATION.md](IMPACT_EVALUATION.md)
+- [LANGUAGE_SUPPORT.md](LANGUAGE_SUPPORT.md)
+- [OFFLINE_SPEECH_SETUP.md](OFFLINE_SPEECH_SETUP.md)
 - [DEMO_VIDEO_SCRIPT.md](docs/DEMO_VIDEO_SCRIPT.md)
 - [SUBMISSION_CHECKLIST.md](docs/SUBMISSION_CHECKLIST.md)

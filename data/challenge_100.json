@@ -1,0 +1,1501 @@
+[
+  {
+    "id": "C001",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Kiran Kumari saat mahine ki pregnant hai, BP 142 by 92 hai, pairon mein sujan hai.",
+    "expected": {
+      "name": "Kiran Kumari",
+      "pregnancy_month": 7,
+      "bp_systolic": 142,
+      "bp_diastolic": 92,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C002",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Aaj Nirmala Devi se mili, paanch mahine chal rahe hain, BP 116/74 aur sab normal hai.",
+    "expected": {
+      "name": "Nirmala Devi",
+      "pregnancy_month": 5,
+      "bp_systolic": 116,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C003",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Shabana ka BP one fifty by hundred tha, aath mahine ki pregnancy hai aur sar dard hai.",
+    "expected": {
+      "name": "Shabana",
+      "pregnancy_month": 8,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C004",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Farida chhe mahine ki hai, bleeding nahi hai lekin tez sar dard aur dhundhla dikh raha hai, BP 155/102.",
+    "expected": {
+      "name": "Farida",
+      "pregnancy_month": 6,
+      "bp_systolic": 155,
+      "bp_diastolic": 102,
+      "symptoms": [
+        "severe_headache",
+        "blurred_vision"
+      ],
+      "negated_symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C005",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Mamta Devi nau mahine ki pregnant hain, BP aaj nahi liya tha, pet mein dard hai.",
+    "expected": {
+      "name": "Mamta Devi",
+      "pregnancy_month": 9,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C006",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Roshni teen mahine ki hai, pehle 150 by 100 bola tha, actually 128 by 82 hai.",
+    "expected": {
+      "name": "Roshni",
+      "pregnancy_month": 3,
+      "bp_systolic": 128,
+      "bp_diastolic": 82,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C007",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Pushpa saat nahi aath mahine ki pregnant hai, BP 118/78, halka bukhar hai.",
+    "expected": {
+      "name": "Pushpa",
+      "pregnancy_month": 8,
+      "bp_systolic": 118,
+      "bp_diastolic": 78,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C008",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Bimla char mahine ki hai, BP ek sau bees by assi tha, peeli dikh rahi hai.",
+    "expected": {
+      "name": "Bimla",
+      "pregnancy_month": 4,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C009",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Suman ko daure pad rahe hain, saat mahine, BP 160/110.",
+    "expected": {
+      "name": "Suman",
+      "pregnancy_month": 7,
+      "bp_systolic": 160,
+      "bp_diastolic": 110,
+      "symptoms": [
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C010",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Lata Devi aath mahine ki pregnant hai, bachcha kam hil raha hai, BP 122/80.",
+    "expected": {
+      "name": "Lata Devi",
+      "pregnancy_month": 8,
+      "bp_systolic": 122,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C011",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Rukhsana paanch mahine, BP 112/72, saans phool rahi hai.",
+    "expected": {
+      "name": "Rukhsana",
+      "pregnancy_month": 5,
+      "bp_systolic": 112,
+      "bp_diastolic": 72,
+      "symptoms": [
+        "breathlessness"
+      ]
+    }
+  },
+  {
+    "id": "C012",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Babita nau mahine ki pregnant hai, paani nikal gaya hai, BP 120/80.",
+    "expected": {
+      "name": "Babita",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C013",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Kalpana do mahine ki hai, BP 108/68, koi dikkat nahi hai.",
+    "expected": {
+      "name": "Kalpana",
+      "pregnancy_month": 2,
+      "bp_systolic": 108,
+      "bp_diastolic": 68,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C014",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Neha chhe mahine ki hai, sujan nahi hai, sirf halka bukhar hai, BP 114/76.",
+    "expected": {
+      "name": "Neha",
+      "pregnancy_month": 6,
+      "bp_systolic": 114,
+      "bp_diastolic": 76,
+      "symptoms": [
+        "fever"
+      ],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C015",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Shanti Devi saat mahine ki pregnant hai, BP 148/96, bleeding ho rahi hai.",
+    "expected": {
+      "name": "Shanti Devi",
+      "pregnancy_month": 7,
+      "bp_systolic": 148,
+      "bp_diastolic": 96,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C016",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Poonam ka BP yaad nahi, char mahine ki pregnant hai, sujan nahi hai.",
+    "expected": {
+      "name": "Poonam",
+      "pregnancy_month": 4,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C017",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Sarita ek mahine ki hai, BP 110/70, sab theek hai.",
+    "expected": {
+      "name": "Sarita",
+      "pregnancy_month": 1,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C018",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Reena aath mahine ki hai, uske pair phool rahe hain, BP 138/88.",
+    "expected": {
+      "name": "Reena",
+      "pregnancy_month": 8,
+      "bp_systolic": 138,
+      "bp_diastolic": 88,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C019",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Komal teen mahine ki hai, pehle bukhar tha ab nahi hai, BP 116/76.",
+    "expected": {
+      "name": "Komal",
+      "pregnancy_month": 3,
+      "bp_systolic": 116,
+      "bp_diastolic": 76,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C020",
+    "split": "challenge",
+    "lang": "hinglish",
+    "text": "Champa Devi saat mahine, BP ek sau chalis by nabbe, sar dard aur sujan hai.",
+    "expected": {
+      "name": "Champa Devi",
+      "pregnancy_month": 7,
+      "bp_systolic": 140,
+      "bp_diastolic": 90,
+      "symptoms": [
+        "headache",
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C021",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "कमला देवी सात महीने की गर्भवती हैं, बीपी १५० बाय १०० है, पैरों में सूजन है।",
+    "expected": {
+      "name": "कमला देवी",
+      "pregnancy_month": 7,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C022",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "रेणु पाँच महीने की गर्भवती है, बीपी 118/76 है, कोई परेशानी नहीं है।",
+    "expected": {
+      "name": "रेणु",
+      "pregnancy_month": 5,
+      "bp_systolic": 118,
+      "bp_diastolic": 76,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C023",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "अंजलि आठ महीने की गर्भवती है, बीपी एक सौ चालीस बाय नब्बे, तेज़ सिर दर्द है।",
+    "expected": {
+      "name": "अंजलि",
+      "pregnancy_month": 8,
+      "bp_systolic": 140,
+      "bp_diastolic": 90,
+      "symptoms": [
+        "severe_headache"
+      ]
+    }
+  },
+  {
+    "id": "C024",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "सुशीला छह महीने की गर्भवती है, बीपी आज नहीं लिया, बुखार है।",
+    "expected": {
+      "name": "सुशीला",
+      "pregnancy_month": 6,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C025",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "माया नौ महीने की गर्भवती है, सूजन नहीं है, बीपी 120/80 है।",
+    "expected": {
+      "name": "माया",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C026",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "गीता देवी चार महीने की गर्भवती हैं, बीपी 110/70 है, पीली दिख रही हैं।",
+    "expected": {
+      "name": "गीता देवी",
+      "pregnancy_month": 4,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": [
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C027",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "नीलम सात महीने की गर्भवती है, बीपी 146/94, धुंधला दिख रहा है।",
+    "expected": {
+      "name": "नीलम",
+      "pregnancy_month": 7,
+      "bp_systolic": 146,
+      "bp_diastolic": 94,
+      "symptoms": [
+        "blurred_vision"
+      ]
+    }
+  },
+  {
+    "id": "C028",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "राधिका तीन महीने की गर्भवती है, बीपी 112/72, पेट में दर्द है।",
+    "expected": {
+      "name": "राधिका",
+      "pregnancy_month": 3,
+      "bp_systolic": 112,
+      "bp_diastolic": 72,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C029",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "बबीता आठ महीने की गर्भवती है, बच्चा कम हिल रहा है, बीपी 124/82।",
+    "expected": {
+      "name": "बबीता",
+      "pregnancy_month": 8,
+      "bp_systolic": 124,
+      "bp_diastolic": 82,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C030",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "पिंकी छह महीने की गर्भवती है, बीपी 136/86, सांस फूल रही है।",
+    "expected": {
+      "name": "पिंकी",
+      "pregnancy_month": 6,
+      "bp_systolic": 136,
+      "bp_diastolic": 86,
+      "symptoms": [
+        "breathlessness"
+      ]
+    }
+  },
+  {
+    "id": "C031",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "तारा देवी दो महीने की गर्भवती हैं, बीपी 114/74, सब ठीक है।",
+    "expected": {
+      "name": "तारा देवी",
+      "pregnancy_month": 2,
+      "bp_systolic": 114,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C032",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "सविता सात महीने की गर्भवती है, बीपी 152/98, दौरे आए हैं।",
+    "expected": {
+      "name": "सविता",
+      "pregnancy_month": 7,
+      "bp_systolic": 152,
+      "bp_diastolic": 98,
+      "symptoms": [
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C033",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "उषा पाँच महीने की गर्भवती है, खून बह रहा है, बीपी 108/68।",
+    "expected": {
+      "name": "उषा",
+      "pregnancy_month": 5,
+      "bp_systolic": 108,
+      "bp_diastolic": 68,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C034",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "मुन्नी नौ महीने की गर्भवती है, पानी निकल रहा है, बीपी 122/80।",
+    "expected": {
+      "name": "मुन्नी",
+      "pregnancy_month": 9,
+      "bp_systolic": 122,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C035",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "कुसुम सात महीने की गर्भवती है, बीपी एक सौ तीस बाय अस्सी, सिर दर्द है।",
+    "expected": {
+      "name": "कुसुम",
+      "pregnancy_month": 7,
+      "bp_systolic": 130,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C036",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "ममता चार महीने की गर्भवती है, पहले 150/100 था नहीं 120/80 है।",
+    "expected": {
+      "name": "ममता",
+      "pregnancy_month": 4,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C037",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "रानी आठ महीने की गर्भवती है, बीपी याद नहीं, पैरों में सूजन है।",
+    "expected": {
+      "name": "रानी",
+      "pregnancy_month": 8,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C038",
+    "split": "challenge",
+    "lang": "hi",
+    "text": "सीता देवी छह महीने की गर्भवती हैं, बुखार नहीं है, बीपी 118/78।",
+    "expected": {
+      "name": "सीता देवी",
+      "pregnancy_month": 6,
+      "bp_systolic": 118,
+      "bp_diastolic": 78,
+      "symptoms": [],
+      "negated_symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C039",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Priya is 7 months pregnant, BP 152 by 98, with swelling and headache.",
+    "expected": {
+      "name": "Priya",
+      "pregnancy_month": 7,
+      "bp_systolic": 152,
+      "bp_diastolic": 98,
+      "symptoms": [
+        "swelling",
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C040",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Nisha is 4 months pregnant, BP 112/72, no symptoms.",
+    "expected": {
+      "name": "Nisha",
+      "pregnancy_month": 4,
+      "bp_systolic": 112,
+      "bp_diastolic": 72,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C041",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Ananya is 8 months pregnant, BP one forty by ninety, blurred vision.",
+    "expected": {
+      "name": "Ananya",
+      "pregnancy_month": 8,
+      "bp_systolic": 140,
+      "bp_diastolic": 90,
+      "symptoms": [
+        "blurred_vision"
+      ]
+    }
+  },
+  {
+    "id": "C042",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Deepa is 6 months pregnant, BP not measured today, has fever.",
+    "expected": {
+      "name": "Deepa",
+      "pregnancy_month": 6,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C043",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Shreya is 9 months pregnant, BP 124/80, water break reported.",
+    "expected": {
+      "name": "Shreya",
+      "pregnancy_month": 9,
+      "bp_systolic": 124,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C044",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Nandini is 5 months pregnant, BP 118/76, no bleeding, mild headache.",
+    "expected": {
+      "name": "Nandini",
+      "pregnancy_month": 5,
+      "bp_systolic": 118,
+      "bp_diastolic": 76,
+      "symptoms": [
+        "headache"
+      ],
+      "negated_symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C045",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Pallavi is 7 months pregnant, BP 160/104, severe headache and convulsions.",
+    "expected": {
+      "name": "Pallavi",
+      "pregnancy_month": 7,
+      "bp_systolic": 160,
+      "bp_diastolic": 104,
+      "symptoms": [
+        "severe_headache",
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C046",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Ritika is 3 months pregnant, BP 110/70, breathless and pale.",
+    "expected": {
+      "name": "Ritika",
+      "pregnancy_month": 3,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": [
+        "breathlessness",
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C047",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Sneha is 8 months pregnant, BP 126/82, reduced baby movement.",
+    "expected": {
+      "name": "Sneha",
+      "pregnancy_month": 8,
+      "bp_systolic": 126,
+      "bp_diastolic": 82,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C048",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Kaveri is 6 months pregnant, BP 148/94, abdominal pain.",
+    "expected": {
+      "name": "Kaveri",
+      "pregnancy_month": 6,
+      "bp_systolic": 148,
+      "bp_diastolic": 94,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C049",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Divya is 5 months pregnant, BP 150/100, sorry BP 122/78.",
+    "expected": {
+      "name": "Divya",
+      "pregnancy_month": 5,
+      "bp_systolic": 122,
+      "bp_diastolic": 78,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C050",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Megha is 2 months pregnant, BP 106/68, no swelling.",
+    "expected": {
+      "name": "Megha",
+      "pregnancy_month": 2,
+      "bp_systolic": 106,
+      "bp_diastolic": 68,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C051",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Bhavna is 7 months pregnant, BP one fifty by hundred, bleeding.",
+    "expected": {
+      "name": "Bhavna",
+      "pregnancy_month": 7,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C052",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Ritu is 4 months pregnant, BP 118/74, all normal.",
+    "expected": {
+      "name": "Ritu",
+      "pregnancy_month": 4,
+      "bp_systolic": 118,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C053",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Swati is 8 months pregnant, BP 138/88, swelling.",
+    "expected": {
+      "name": "Swati",
+      "pregnancy_month": 8,
+      "bp_systolic": 138,
+      "bp_diastolic": 88,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C054",
+    "split": "challenge",
+    "lang": "en",
+    "text": "Tanvi is 6 months pregnant, BP not taken, headache.",
+    "expected": {
+      "name": "Tanvi",
+      "pregnancy_month": 6,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C055",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "सुप्रिया सात महिन्यांची गरोदर आहे, बीपी 148 बाय 94, पाय सुजले आहेत.",
+    "expected": {
+      "name": "सुप्रिया",
+      "pregnancy_month": 7,
+      "bp_systolic": 148,
+      "bp_diastolic": 94,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C056",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "मनिषा पाच महिन्यांची गरोदर आहे, बीपी 116/74, सर्व ठीक आहे.",
+    "expected": {
+      "name": "मनिषा",
+      "pregnancy_month": 5,
+      "bp_systolic": 116,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C057",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "वैशाली आठ महिन्यांची गरोदर आहे, बीपी मोजले नाही, ताप आहे.",
+    "expected": {
+      "name": "वैशाली",
+      "pregnancy_month": 8,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C058",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "प्रिया नऊ महिन्यांची गरोदर आहे, बीपी 120/80, पाणी गेले.",
+    "expected": {
+      "name": "प्रिया",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C059",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "आरती सहा महिन्यांची गरोदर आहे, बीपी 150/100, तीव्र डोकेदुखी आहे.",
+    "expected": {
+      "name": "आरती",
+      "pregnancy_month": 6,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "severe_headache"
+      ]
+    }
+  },
+  {
+    "id": "C060",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "रुपाली चार महिन्यांची गरोदर आहे, रक्तस्त्राव नाही, बीपी 112/72.",
+    "expected": {
+      "name": "रुपाली",
+      "pregnancy_month": 4,
+      "bp_systolic": 112,
+      "bp_diastolic": 72,
+      "symptoms": [],
+      "negated_symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C061",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "काजल सात महिन्यांची गरोदर आहे, बीपी 138/88, धूसर दिसते.",
+    "expected": {
+      "name": "काजल",
+      "pregnancy_month": 7,
+      "bp_systolic": 138,
+      "bp_diastolic": 88,
+      "symptoms": [
+        "blurred_vision"
+      ]
+    }
+  },
+  {
+    "id": "C062",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "स्नेहल आठ महिन्यांची गरोदर आहे, बाळाची हालचाल कमी आहे, बीपी 122/80.",
+    "expected": {
+      "name": "स्नेहल",
+      "pregnancy_month": 8,
+      "bp_systolic": 122,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C063",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "सविता तीन महिन्यांची गरोदर आहे, बीपी 110/70, दम लागतो.",
+    "expected": {
+      "name": "सविता",
+      "pregnancy_month": 3,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": [
+        "breathlessness"
+      ]
+    }
+  },
+  {
+    "id": "C064",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "पल्लवी सहा महिन्यांची गरोदर आहे, बीपी 144/92, झटके आले.",
+    "expected": {
+      "name": "पल्लवी",
+      "pregnancy_month": 6,
+      "bp_systolic": 144,
+      "bp_diastolic": 92,
+      "symptoms": [
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C065",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "ज्योती पाच महिन्यांची गरोदर आहे, बीपी एकशे तीस बाय ऐंशी, डोकेदुखी आहे.",
+    "expected": {
+      "name": "ज्योती",
+      "pregnancy_month": 5,
+      "bp_systolic": 130,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C066",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "अर्चना दोन महिन्यांची गरोदर आहे, बीपी 108/68, फिकटपणा आहे.",
+    "expected": {
+      "name": "अर्चना",
+      "pregnancy_month": 2,
+      "bp_systolic": 108,
+      "bp_diastolic": 68,
+      "symptoms": [
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C067",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "मयुरी सात महिन्यांची गरोदर आहे, पोटात दुखत आहे, बीपी 118/78.",
+    "expected": {
+      "name": "मयुरी",
+      "pregnancy_month": 7,
+      "bp_systolic": 118,
+      "bp_diastolic": 78,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C068",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "दीपा आठ महिन्यांची गरोदर आहे, रक्तस्त्राव होत आहे, बीपी 104/66.",
+    "expected": {
+      "name": "दीपा",
+      "pregnancy_month": 8,
+      "bp_systolic": 104,
+      "bp_diastolic": 66,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C069",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "रोहिणी चार महिन्यांची गरोदर आहे, बीपी 150/100 नाही 120/80 आहे.",
+    "expected": {
+      "name": "रोहिणी",
+      "pregnancy_month": 4,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C070",
+    "split": "challenge",
+    "lang": "mr",
+    "text": "नंदिनी सहा महिन्यांची गरोदर आहे, सूज नाही, बीपी 116/76.",
+    "expected": {
+      "name": "नंदिनी",
+      "pregnancy_month": 6,
+      "bp_systolic": 116,
+      "bp_diastolic": 76,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C071",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "মৌসুমী সাত মাসের গর্ভবতী, বিপি 150 বাই 100, পা ফোলা আছে।",
+    "expected": {
+      "name": "মৌসুমী",
+      "pregnancy_month": 7,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C072",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "সুপর্ণা পাঁচ মাসের গর্ভবতী, বিপি ১১৬/৭৪, সব ঠিক আছে।",
+    "expected": {
+      "name": "সুপর্ণা",
+      "pregnancy_month": 5,
+      "bp_systolic": 116,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C073",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "তানিয়া আট মাসের গর্ভবতী, বিপি মাপা হয়নি, জ্বর আছে।",
+    "expected": {
+      "name": "তানিয়া",
+      "pregnancy_month": 8,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C074",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "সোনালী ছয় মাসের গর্ভবতী, বিপি 142/92, মাথাব্যথা আছে।",
+    "expected": {
+      "name": "সোনালী",
+      "pregnancy_month": 6,
+      "bp_systolic": 142,
+      "bp_diastolic": 92,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C075",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "পাপিয়া নয় মাসের গর্ভবতী, রক্তপাত নেই, বিপি 120/80।",
+    "expected": {
+      "name": "পাপিয়া",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [],
+      "negated_symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C076",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "মিতা চার মাসের গর্ভবতী, বিপি 110/70, ফ্যাকাশে দেখাচ্ছে।",
+    "expected": {
+      "name": "মিতা",
+      "pregnancy_month": 4,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": [
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C077",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "রূপা সাত মাসের গর্ভবতী, বিপি 148/96, ঝাপসা দেখছে।",
+    "expected": {
+      "name": "রূপা",
+      "pregnancy_month": 7,
+      "bp_systolic": 148,
+      "bp_diastolic": 96,
+      "symptoms": [
+        "blurred_vision"
+      ]
+    }
+  },
+  {
+    "id": "C078",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "অনন্যা আট মাসের গর্ভবতী, বাচ্চা কম নড়ছে, বিপি 122/80।",
+    "expected": {
+      "name": "অনন্যা",
+      "pregnancy_month": 8,
+      "bp_systolic": 122,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C079",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "শুভ্রা তিন মাসের গর্ভবতী, শ্বাসকষ্ট হচ্ছে, বিপি 114/72।",
+    "expected": {
+      "name": "শুভ্রা",
+      "pregnancy_month": 3,
+      "bp_systolic": 114,
+      "bp_diastolic": 72,
+      "symptoms": [
+        "breathlessness"
+      ]
+    }
+  },
+  {
+    "id": "C080",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "কাজল সাত মাসের গর্ভবতী, খিঁচুনি হয়েছে, বিপি 156/102।",
+    "expected": {
+      "name": "কাজল",
+      "pregnancy_month": 7,
+      "bp_systolic": 156,
+      "bp_diastolic": 102,
+      "symptoms": [
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C081",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "ঝুমা ছয় মাসের গর্ভবতী, পেটে ব্যথা আছে, বিপি 118/76।",
+    "expected": {
+      "name": "ঝুমা",
+      "pregnancy_month": 6,
+      "bp_systolic": 118,
+      "bp_diastolic": 76,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C082",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "নন্দিতা পাঁচ মাসের গর্ভবতী, রক্তপাত হচ্ছে, বিপি 106/68।",
+    "expected": {
+      "name": "নন্দিতা",
+      "pregnancy_month": 5,
+      "bp_systolic": 106,
+      "bp_diastolic": 68,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C083",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "সুতপা নয় মাসের গর্ভবতী, জল ভাঙা হয়েছে, বিপি 120/80।",
+    "expected": {
+      "name": "সুতপা",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C084",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "বৈশাখী চার মাসের গর্ভবতী, বিপি একশো কুড়ি বাই আশি।",
+    "expected": {
+      "name": "বৈশাখী",
+      "pregnancy_month": 4,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C085",
+    "split": "challenge",
+    "lang": "bn",
+    "text": "লিপি সাত মাসের গর্ভবতী, ফোলা নেই, বিপি 118/78।",
+    "expected": {
+      "name": "লিপি",
+      "pregnancy_month": 7,
+      "bp_systolic": 118,
+      "bp_diastolic": 78,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C086",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "હેતલ સાત મહિનાની ગર્ભવતી છે, બીપી 150 બાય 100, પગમાં સોજો છે.",
+    "expected": {
+      "name": "હેતલ",
+      "pregnancy_month": 7,
+      "bp_systolic": 150,
+      "bp_diastolic": 100,
+      "symptoms": [
+        "swelling"
+      ]
+    }
+  },
+  {
+    "id": "C087",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "પૂજા પાંચ મહિનાની ગર્ભવતી છે, બીપી ૧૧૬/૭૪, બધું બરાબર છે.",
+    "expected": {
+      "name": "પૂજા",
+      "pregnancy_month": 5,
+      "bp_systolic": 116,
+      "bp_diastolic": 74,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C088",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "નિશા આઠ મહિનાની ગર્ભવતી છે, બીપી માપ્યું નથી, તાવ છે.",
+    "expected": {
+      "name": "નિશા",
+      "pregnancy_month": 8,
+      "bp_systolic": null,
+      "bp_diastolic": null,
+      "bp_not_taken": true,
+      "symptoms": [
+        "fever"
+      ]
+    }
+  },
+  {
+    "id": "C089",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "ફાલ્ગુની છ મહિનાની ગર્ભવતી છે, બીપી 142/92, માથાનો દુખાવો છે.",
+    "expected": {
+      "name": "ફાલ્ગુની",
+      "pregnancy_month": 6,
+      "bp_systolic": 142,
+      "bp_diastolic": 92,
+      "symptoms": [
+        "headache"
+      ]
+    }
+  },
+  {
+    "id": "C090",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "દિશા નવ મહિનાની ગર્ભવતી છે, રક્તસ્ત્રાવ નથી, બીપી 120/80.",
+    "expected": {
+      "name": "દિશા",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [],
+      "negated_symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C091",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "જીનલ ચાર મહિનાની ગર્ભવતી છે, બીપી 110/70, ફીક્કાશ છે.",
+    "expected": {
+      "name": "જીનલ",
+      "pregnancy_month": 4,
+      "bp_systolic": 110,
+      "bp_diastolic": 70,
+      "symptoms": [
+        "pallor"
+      ]
+    }
+  },
+  {
+    "id": "C092",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "ખુશ્બુ સાત મહિનાની ગર્ભવતી છે, બીપી 148/96, ઝાંખું દેખાય છે.",
+    "expected": {
+      "name": "ખુશ્બુ",
+      "pregnancy_month": 7,
+      "bp_systolic": 148,
+      "bp_diastolic": 96,
+      "symptoms": [
+        "blurred_vision"
+      ]
+    }
+  },
+  {
+    "id": "C093",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "માયા આઠ મહિનાની ગર્ભવતી છે, બાળક ઓછું હલે છે, બીપી 122/80.",
+    "expected": {
+      "name": "માયા",
+      "pregnancy_month": 8,
+      "bp_systolic": 122,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "reduced_baby_movement"
+      ]
+    }
+  },
+  {
+    "id": "C094",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "કિંજલ ત્રણ મહિનાની ગર્ભવતી છે, શ્વાસ ચઢે છે, બીપી 114/72.",
+    "expected": {
+      "name": "કિંજલ",
+      "pregnancy_month": 3,
+      "bp_systolic": 114,
+      "bp_diastolic": 72,
+      "symptoms": [
+        "breathlessness"
+      ]
+    }
+  },
+  {
+    "id": "C095",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "વૈશાલી સાત મહિનાની ગર્ભવતી છે, આંચકી આવે છે, બીપી 156/102.",
+    "expected": {
+      "name": "વૈશાલી",
+      "pregnancy_month": 7,
+      "bp_systolic": 156,
+      "bp_diastolic": 102,
+      "symptoms": [
+        "convulsions"
+      ]
+    }
+  },
+  {
+    "id": "C096",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "રશ્મિ છ મહિનાની ગર્ભવતી છે, પેટમાં દુખાવો છે, બીપી 118/76.",
+    "expected": {
+      "name": "રશ્મિ",
+      "pregnancy_month": 6,
+      "bp_systolic": 118,
+      "bp_diastolic": 76,
+      "symptoms": [
+        "severe_abdominal_pain"
+      ]
+    }
+  },
+  {
+    "id": "C097",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "તેજલ પાંચ મહિનાની ગર્ભવતી છે, રક્તસ્ત્રાવ થાય છે, બીપી 106/68.",
+    "expected": {
+      "name": "તેજલ",
+      "pregnancy_month": 5,
+      "bp_systolic": 106,
+      "bp_diastolic": 68,
+      "symptoms": [
+        "bleeding"
+      ]
+    }
+  },
+  {
+    "id": "C098",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "મનીષા નવ મહિનાની ગર્ભવતી છે, પાણી નીકળે છે, બીપી 120/80.",
+    "expected": {
+      "name": "મનીષા",
+      "pregnancy_month": 9,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": [
+        "water_break"
+      ]
+    }
+  },
+  {
+    "id": "C099",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "ભૂમિ ચાર મહિનાની ગર્ભવતી છે, બીપી એક સો વીસ બાય એંસી.",
+    "expected": {
+      "name": "ભૂમિ",
+      "pregnancy_month": 4,
+      "bp_systolic": 120,
+      "bp_diastolic": 80,
+      "symptoms": []
+    }
+  },
+  {
+    "id": "C100",
+    "split": "challenge",
+    "lang": "gu",
+    "text": "ધારા સાત મહિનાની ગર્ભવતી છે, સોજો નથી, બીપી 118/78.",
+    "expected": {
+      "name": "ધારા",
+      "pregnancy_month": 7,
+      "bp_systolic": 118,
+      "bp_diastolic": 78,
+      "symptoms": [],
+      "negated_symptoms": [
+        "swelling"
+      ]
+    }
+  }
+]

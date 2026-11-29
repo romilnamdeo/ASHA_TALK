@@ -13,8 +13,16 @@ Evaluated via `backend/analytics.py` (`GET /api/analytics/benchmark`):
 - **Held-out Split (25 cases):** `100.0%` exact record accuracy.
 - **Parser Runtime:** ~21 ms total for all 50 sentences (`< 0.5 ms` per transcript).
 
-### B. Operational Telemetry (`GET /api/analytics`)
+### B. 100-Sentence Unseen Challenge Benchmark (`tests/challenge_100.json`)
+Evaluated once without tuning the parser (`GET /api/analytics/challenge`):
+- **Dataset:** 100 independent fictional visit descriptions across all 6 languages (`hi`, `hinglish`, `en`, `mr`, `bn`, `gu`), unfamiliar names, spoken numbers, corrections, missing BP, and negations.
+- **Exact Record Accuracy:** `97.0%` (**97 passed, 3 failed** out of 100)
+- **Field Breakdown:** Name `99.0%`, Month `100.0%`, BP `99.0%`, Symptoms `99.0%`, Negation `100.0%`
+- **Parser Runtime:** `29.41 ms` total
+
+### C. Operational Telemetry & Method A vs Method B Timing (`GET /api/analytics`)
 - Tracks visits recorded, input mode (`voice` vs `manual` / `offline browser parser`), clarification turns, spoken corrections, and high-risk referrals created in SQLite `analytics_events`.
+- **Documentation Time Comparison (Method A Manual vs Method B Voice):** Reports `"Not yet measured"` until timed human comparison trials are recorded.
 - Exportable as **CSV** (`GET /api/analytics/export?format=csv`) or **JSON** (`GET /api/analytics/export?format=json`) from **Settings → Performance & Impact Analytics**.
 
 ---

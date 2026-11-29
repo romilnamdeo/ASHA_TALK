@@ -392,7 +392,10 @@ def api_referral(b):
     village = b.get("village") or v.get("village")
     top = [a["reason_en"] for a in risk["alerts"] if a["level"] == risk["level"]]
     msg = referral.build_message(v, top, b.get("asha_name"), b.get("asha_phone"), village, b.get("landmark"), link, symptoms=syms)
-    delivery, sent_ok = referral.send_with_status(msg)
+    if os.environ.get("ASHA_PUBLIC_DEMO") == "1":
+        delivery, sent_ok = "preview only (public demo mode)", False
+    else:
+        delivery, sent_ok = referral.send_with_status(msg)
     status = "sent" if sent_ok else "pending"
     rid = db.add_referral(v["id"], v["name"], village, b.get("landmark"), lat, lng, link, msg, delivery, status=status)
     return 200, {"referral_id": rid, "message": msg, "maps_link": link, "delivery": delivery, "status": status}
@@ -560,6 +563,8 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, analytics.summary())
         if u.path == "/api/analytics/benchmark":
             return self._send(200, analytics.run_benchmark())
+        if u.path == "/api/analytics/challenge":
+            return self._send(200, analytics.run_benchmark(analytics.CHALLENGE_BENCHMARK))
         if u.path == "/api/analytics/export":
             fmt = parse_qs(u.query).get("format", ["json"])[0]
             raw, ctype = analytics.export_report(fmt)
@@ -645,20 +650,36 @@ class H(BaseHTTPRequestHandler):
             return
 
         if u == "/api/auth/register":
-            user, err_msg = auth.register_user(b.get("username"), b.get("password"), b.get("role", "asha"), b.get("display_name"))
+            req_role = b.get("role", "asha")
+            if auth.auth_required():
+                sess, err_r = self._require_auth(roles=("admin",))
+                if err_r and req_role != "asha":
+                    return self._send(*err_r)
+                if err_r:
+                    req_role = "asha"
+            user, err_msg = auth.register_user(b.get("username"), b.get("password"), req_role, b.get("display_name"))
             if err_msg:
                 return self._send(400, {"error": err_msg})
             audit.log(user["username"], user["role"], "user_register", "user", user["id"], "ok")
             return self._send(200, {"user": user})
         if u == "/api/auth/login":
+            ip = (self.client_address[0] if self.client_address else "local")
+            uname = (b.get("username") or "").strip().lower()
+            now_ts = time.time()
+            fails = [t for t in _LOGIN_FAILS.get((ip, uname), []) if now_ts - t < 60]
+            if len(fails) >= 5:
+                return self._send(429, {"error": "too many failed login attempts, retry in 60s"})
             res = auth.login(b.get("username"), b.get("password"))
             if not res:
+                fails.append(now_ts)
+                _LOGIN_FAILS[(ip, uname)] = fails
                 audit.log(b.get("username") or "unknown", "unknown", "login", "session", "", "denied")
                 return self._send(401, {"error": "invalid credentials"})
+            _LOGIN_FAILS.pop((ip, uname), None)
             audit.log(res["user"]["username"], res["user"]["role"], "login", "session", res["user"]["id"], "ok")
             return self._send(
                 200,
-                {"ok": True, "user": res["user"], "csrf_token": res["csrf_token"], "token": res["token"]},
+                {"ok": True, "user": res["user"], "csrf_token": res["csrf_token"]},
                 extra_headers=[("Set-Cookie", f"asha_session={res['token']}; Path=/; HttpOnly; SameSite=Lax")],
             )
         if u == "/api/auth/logout":
@@ -775,12 +796,23 @@ class H(BaseHTTPRequestHandler):
         self._send(404, {"error": "not found"})
 
 
+_LOGIN_FAILS = {}
+
+
 def make_server(port):
     try:
         db.init()
     except Exception:
         db.DB_PATH = os.path.join(tempfile.gettempdir(), "asha.db")
         db.init()
+    if os.environ.get("ASHA_AUTO_SEED", "0") == "1":
+        try:
+            with db.conn() as c:
+                cnt = c.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+            if cnt == 0:
+                api_seed({})
+        except Exception:
+            pass
     return ThreadingHTTPServer(("0.0.0.0", port), H)
 
 

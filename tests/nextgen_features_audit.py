@@ -136,6 +136,11 @@ def main():
     st_csv, csv_body = req("GET", "/api/analytics/export?format=csv")
     check(st_csv == 200 and "category,metric,value" in str(csv_body), "Analytics CSV export valid")
 
+    st_ch, ch = req("GET", "/api/analytics/challenge")
+    check(st_ch == 200 and ch["total_cases"] == 100, f"100-sentence unseen challenge benchmark ran ({ch.get('total_cases')} cases)")
+    ch_acc = round(ch["splits"]["challenge"]["exact_record_accuracy"] * 100, 1)
+    check(ch_acc >= 90.0, f"Challenge benchmark exact_record_accuracy={ch_acc}% (passed={ch['splits']['challenge']['passed_count']}/100)")
+
     # --- 5. Offline STT Status & Fallback ---
     st_s, stt = req("GET", "/api/stt/status")
     check(st_s == 200 and len(stt.get("providers", [])) >= 3, "STT status lists 3 providers")
@@ -180,6 +185,89 @@ def main():
         db.DB_PATH = orig_db
         if os.path.exists(tmp_db):
             os.remove(tmp_db)
+
+    # --- 8. Live HTTP Auth, CSRF, RBAC, Rate-Limit & Auto-Seed check ---
+    import threading
+    import http.cookiejar
+    import server as srv
+
+    orig_db2 = db.DB_PATH
+    orig_auth = os.environ.get("ASHA_AUTH_REQUIRED")
+    orig_seed = os.environ.get("ASHA_AUTO_SEED")
+    fd2, tmp_db2 = tempfile.mkstemp(suffix=".db")
+    os.close(fd2)
+    httpd = None
+    try:
+        db.DB_PATH = tmp_db2
+        os.environ["ASHA_AUTH_REQUIRED"] = "1"
+        os.environ["ASHA_AUTO_SEED"] = "1"
+        httpd = srv.make_server(0)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+        sbase = f"http://127.0.0.1:{port}"
+        cj = http.cookiejar.CookieJar()
+        opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+
+        def sreq(method, path, body=None, hdrs=None):
+            h = dict(hdrs or {})
+            d = None
+            if body is not None:
+                d = json.dumps(body).encode("utf-8")
+                h.setdefault("Content-Type", "application/json")
+            rq = urllib.request.Request(sbase + path, data=d, headers=h, method=method)
+            try:
+                with opener.open(rq, timeout=5) as resp:
+                    return resp.status, json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                return e.code, json.loads(e.read().decode("utf-8"))
+
+        st_u, _ = sreq("GET", "/api/patients")
+        check(st_u == 401, "ASHA_AUTH_REQUIRED=1 blocks unauthenticated GET /api/patients (401)")
+
+        st_esc, _ = sreq("POST", "/api/auth/register", {"username": "sec_asha", "password": "Password123", "role": "admin"})
+        check(st_esc in (401, 403), f"Unauthenticated register cannot escalate to admin role (got {st_esc})")
+
+        st_reg, reg_d = sreq("POST", "/api/auth/register", {"username": "sec_asha", "password": "Password123", "role": "asha"})
+        check(st_reg == 200 and reg_d["user"]["role"] == "asha", "Standard asha registration succeeds")
+
+        st_lg, lg_d = sreq("POST", "/api/auth/login", {"username": "sec_asha", "password": "Password123"})
+        check(st_lg == 200 and "token" not in lg_d and bool(lg_d.get("csrf_token")), "Login sets HttpOnly cookie without leaking token in JSON")
+
+        st_p, p_d = sreq("GET", "/api/patients")
+        check(st_p == 200 and len(p_d.get("patients", [])) >= 5, "ASHA_AUTO_SEED=1 auto-seeded synthetic patients & auth allows GET")
+
+        st_nocsrf, _ = sreq("POST", "/api/patients", {"name": "Test"})
+        check(st_nocsrf == 403, "POST without X-CSRF-Token rejected with 403")
+
+        st_csrf, _ = sreq("POST", "/api/patients", {"name": "Test CSRF"}, {"X-CSRF-Token": lg_d["csrf_token"]})
+        check(st_csrf == 200, "POST with valid X-CSRF-Token succeeds (200)")
+
+        st_au_forb, _ = sreq("GET", "/api/audit")
+        check(st_au_forb == 403, "asha role forbidden from GET /api/audit (403)")
+
+        st_rst_forb, _ = sreq("POST", "/api/demo/reset", {}, {"X-CSRF-Token": lg_d["csrf_token"]})
+        check(st_rst_forb == 403, "asha role forbidden from POST /api/demo/reset (403)")
+
+        for _ in range(5):
+            sreq("POST", "/api/auth/login", {"username": "sec_asha", "password": "WrongPassword"})
+        st_429, _ = sreq("POST", "/api/auth/login", {"username": "sec_asha", "password": "WrongPassword"})
+        check(st_429 == 429, "Repeated failed logins throttled with 429")
+    finally:
+        if httpd:
+            httpd.shutdown()
+            httpd.server_close()
+        db.DB_PATH = orig_db2
+        if orig_auth is None:
+            os.environ.pop("ASHA_AUTH_REQUIRED", None)
+        else:
+            os.environ["ASHA_AUTH_REQUIRED"] = orig_auth
+        if orig_seed is None:
+            os.environ.pop("ASHA_AUTO_SEED", None)
+        else:
+            os.environ["ASHA_AUTO_SEED"] = orig_seed
+        if os.path.exists(tmp_db2):
+            os.remove(tmp_db2)
 
     print(f"\nNEXT-GEN AUDIT SUMMARY: {PASSED} passed, {FAILED} failed")
     sys.exit(1 if FAILED else 0)

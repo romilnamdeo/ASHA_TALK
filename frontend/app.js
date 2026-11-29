@@ -78,9 +78,11 @@
   }
 
   function api(path, body) {
+    var hdrs = { "Content-Type": "application/json" };
+    if (S.csrfToken) { hdrs["X-CSRF-Token"] = S.csrfToken; }
     var opt = body === undefined
       ? {}
-      : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+      : { method: "POST", headers: hdrs, body: JSON.stringify(body) };
     return fetch(path, opt).then(function (r) {
       return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; });
     });
@@ -376,7 +378,9 @@
     S.lastQuestion = text;
     speak(text, function () {
       var pillDenied = $("mic-perm-pill") && !$("mic-perm-pill").hidden && $("mic-perm-pill").className.indexOf("err-pill") >= 0;
-      if ($("auto").checked && S.mode !== "idle" && !pillDenied && !S.speaking) { listen(false); }
+      if ($("auto").checked && S.mode !== "idle" && !S.paused && !pillDenied && !S.speaking && S.failCount < 2) {
+        listen(false);
+      }
     });
   }
 
@@ -387,6 +391,7 @@
     if (code === "audio-capture") { return "No microphone detected or mic is in use [audio-capture]. Check Windows mic settings or type below."; }
     if (code === "network") { return "Speech recognition network error [network]. Chrome Web Speech API needs internet access; type below if offline."; }
     if (code === "language-not-supported") { return "Selected speech language not supported by this browser [" + speechLocale() + "]. Try English/Hindi or type below."; }
+    if (code === "aborted") { return "Speech recognition aborted [aborted]. Tap microphone to retry or type below."; }
     if (code === "no-speech") { return t("mic_unclear_status") + " [no-speech]"; }
     return t("mic_unclear_status") + " [" + code + "]";
   }
@@ -420,6 +425,8 @@
       try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
       S.speaking = false;
     }
+    stopMicDiag();
+    if (fromUser) { S.failCount = 0; }
 
     var r = new SR();
     S.recObj = r;
@@ -672,7 +679,7 @@
       return api("/api/classify", { text: text }).then(
         function (r) { onConfirmWord(r.data.kind, text); },
         function () {
-          if (/^(haan|han|yes|sahi|ok|हो|हाँ)/i.test(text)) { return save(); }
+          if (/^(haan|han|yes|sahi|ok|हो|हाँ|হ্যাঁ|હા)/i.test(text)) { return save(); }
           offlineProcess(text);
         }
       );
@@ -945,6 +952,9 @@
   }
 
   function discardVisit() {
+    stopListening();
+    try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+    S.speaking = false;
     finish();
     S.lastRisk = null;
     S.lastNotes = [];
@@ -1637,25 +1647,32 @@
       api("/api/analytics").then(function (r) {
         if (!r.ok || !r.data) { return; }
         var op = r.data.operational || {};
-        var pt = r.data.pilot_targets || {};
+        var tc = r.data.timing_comparison || {};
         $("impact-metrics").innerHTML =
-          '<div class="frow"><span>Visits Recorded (Measured)</span><b>' + esc(op.total_visits_recorded) + "</b></div>" +
-          '<div class="frow"><span>Voice Visits (Measured)</span><b>' + esc(op.voice_visits) + "</b></div>" +
-          '<div class="frow"><span>High-Risk Referrals (Measured)</span><b>' + esc(op.referrals_created) + "</b></div>" +
-          '<div class="frow"><span>Pilot Target: Time Reduction</span><b>' + esc(pt.documentation_time_reduction_target) + "</b></div>";
+          '<div class="frow"><span>Visits in DB (Synthetic)</span><b>' + esc(op.total_visits_in_db != null ? op.total_visits_in_db : 0) + "</b></div>" +
+          '<div class="frow"><span>Voice Completion Rate</span><b>' + esc(op.voice_completion_rate != null ? Math.round(op.voice_completion_rate * 100) + "%" : "Not yet measured") + "</b></div>" +
+          '<div class="frow"><span>Avg Documentation Time</span><b>' + esc(op.avg_documentation_ms != null ? op.avg_documentation_ms + " ms" : "Not yet measured") + "</b></div>" +
+          '<div class="frow"><span>Manual vs Voice Time Reduction</span><b>' + esc(tc.time_reduction_pct != null ? tc.time_reduction_pct + "%" : (tc.status || "Not yet measured")) + "</b></div>" +
+          '<div class="frow"><span>Referral Records</span><b>' + esc(op.referral_records != null ? op.referral_records : 0) + "</b></div>" +
+          '<div class="frow"><span>Live Mic Word Error Rate (WER)</span><b>Not yet measured (requires human audio)</b></div>';
       }, function () {});
     }
     if ($("btn-run-bench")) {
       $("btn-run-bench").onclick = function () {
-        api("/api/analytics/benchmark").then(function (r) {
+        Promise.all([api("/api/analytics/benchmark"), api("/api/analytics/challenge")]).then(function (res) {
+          var r = res[0], rc = res[1];
           if (!r.ok || !r.data || !$("bench-results")) { return; }
           $("bench-results").hidden = false;
           var dev = (r.data.splits && r.data.splits.dev) || {};
           var held = (r.data.splits && r.data.splits.heldout) || {};
+          var ch = (rc.ok && rc.data && rc.data.splits && rc.data.splits.challenge) || null;
           $("bench-results").innerHTML =
             "<strong>50-Sentence Benchmark (" + esc(r.data.parser_runtime_ms) + " ms):</strong><br>" +
-            "Dev (25): exact=" + esc(Math.round((dev.exact_record_accuracy || 0) * 100)) + "%, bp=" + esc(Math.round((dev.bp_accuracy || 0) * 100)) + "%<br>" +
-            "Held-out (25): exact=" + esc(Math.round((held.exact_record_accuracy || 0) * 100)) + "%, bp=" + esc(Math.round((held.bp_accuracy || 0) * 100)) + "%";
+            "Dev (25): " + esc(dev.passed_count) + "/" + esc(dev.total) + " (" + esc(Math.round((dev.exact_record_accuracy || 0) * 100)) + "%)<br>" +
+            "Held-out (25): " + esc(held.passed_count) + "/" + esc(held.total) + " (" + esc(Math.round((held.exact_record_accuracy || 0) * 100)) + "%)" +
+            (ch ? "<br><strong>100-Sentence Unseen Challenge (" + esc(rc.data.parser_runtime_ms) + " ms):</strong><br>" +
+              "Passed: " + esc(ch.passed_count) + "/" + esc(ch.total) + " (" + esc(Math.round((ch.exact_record_accuracy || 0) * 100)) + "%), Failed: " + esc(ch.failed_count) +
+              (ch.failure_ids && ch.failure_ids.length ? " [" + esc(ch.failure_ids.join(", ")) + "]" : "") : "");
         }, function () {});
       };
     }
@@ -1663,6 +1680,7 @@
       api("/api/auth/status").then(function (r) {
         if (!r.ok || !r.data) { return; }
         var d = r.data;
+        if (d.csrf_token) { S.csrfToken = d.csrf_token; }
         $("auth-status-line").textContent = "Auth required: " + (d.auth_required ? "YES" : "NO (Demo Mode)") +
           (d.user ? " · Signed in as " + d.user.username + " (" + d.user.role + ")" : "");
         if ($("btn-auth-logout")) { $("btn-auth-logout").hidden = !d.user; }
@@ -1673,6 +1691,7 @@
         var u = $("auth-user") ? $("auth-user").value.trim() : "";
         var p = $("auth-pass") ? $("auth-pass").value : "";
         api("/api/auth/login", { username: u, password: p }).then(function (r) {
+          if (r.ok && r.data && r.data.csrf_token) { S.csrfToken = r.data.csrf_token; }
           if ($("auth-msg")) {
             $("auth-msg").textContent = r.ok ? "Signed in as " + r.data.user.username + " (" + r.data.user.role + ")" : (r.data.error || "Login failed");
           }

@@ -11,11 +11,12 @@
   - Unauthenticated requests to protected APIs return `401 Unauthorized`.
   - Cross-role violations (e.g. an `asha` worker attempting admin-only reset/audit actions) return `403 Forbidden`.
 
-## 2. Password Hashing, Session Cookies & CSRF Protection
+## 2. Password Hashing, Session Cookies, CSRF & Rate Limiting
 - **Password Hashing (`backend/auth.py`):** Per-user random 16-byte salt with `hashlib.pbkdf2_hmac("sha256", password, salt, 120000)` and constant-time comparison via `hmac.compare_digest`.
-- **Sessions:** Stored in SQLite `sessions` table with expiry (`ttl_hours=24`), signed with HMAC-SHA256 (`HttpOnly`, `SameSite=Lax` cookie).
-- **CSRF Protection:** State-changing requests (`POST` / `PUT` / `DELETE`) in authenticated mode validate `X-CSRF-Token` against the session token.
-- **Login Throttling:** Failed login attempts are tracked per IP/username with temporary lockout after repeated failures.
+- **Sessions:** Stored in SQLite `sessions` table (`ttl_hours=12`), hashed with SHA-256, and delivered via `HttpOnly; SameSite=Lax` cookie (`asha_session`) — raw session tokens are never returned in JSON bodies.
+- **CSRF Protection:** State-changing requests (`POST` / `PUT` / `DELETE`) in authenticated mode validate `X-CSRF-Token` against the session token (`403` on missing/invalid token).
+- **Login Throttling:** Repeated failed login attempts (5+ within 60 seconds per IP/username) are throttled with `429 Too Many Requests`.
+- **Public Demo Isolation (`ASHA_PUBLIC_DEMO=1`):** Forces referral delivery into preview-only mode (no external Telegram messages), disables real patient data exposure, and auto-seeds synthetic demo data on ephemeral hosting.
 
 ## 3. Patient Verbal Consent Workflow (`backend/consent.py`)
 - Before saving a visit in the UI, the ASHA worker confirms verbal patient consent (`#consent-check`).

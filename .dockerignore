@@ -1,6 +1,12 @@
 .git
 .env
+.env.*
 *.db
+*.wav
+*.mp3
+models/
 __pycache__/
+*.pyc
 tests/
 docs/
+node_modules/

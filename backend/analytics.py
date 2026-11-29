@@ -18,6 +18,11 @@ DEFAULT_BENCHMARK = (
     if os.path.exists(os.path.join(ROOT, "tests", "benchmark_50.json"))
     else os.path.join(ROOT, "data", "benchmark_50.json")
 )
+CHALLENGE_BENCHMARK = (
+    os.path.join(ROOT, "tests", "challenge_100.json")
+    if os.path.exists(os.path.join(ROOT, "tests", "challenge_100.json"))
+    else os.path.join(ROOT, "data", "challenge_100.json")
+)
 
 PILOT_TARGETS = [
     {"metric": "Documentation time reduction", "target": ">= 50% vs manual register", "status": "Proposed pilot target (handwriting baseline not measured)"},
@@ -53,6 +58,11 @@ def summary():
     voice_cnt = sum(1 for e in completed_events if e.get("input_mode") == "voice")
     manual_cnt = sum(1 for e in completed_events if e.get("input_mode") == "manual")
     total_saved_ev = len(completed_events)
+    m_a = [e["duration_ms"] for e in events if e["event_type"] == "timing_method_a" and e.get("duration_ms")]
+    m_b = [e["duration_ms"] for e in events if e["event_type"] == "timing_method_b" and e.get("duration_ms")]
+    a_avg = round(statistics.mean(m_a), 1) if m_a else None
+    b_avg = round(statistics.mean(m_b), 1) if m_b else None
+    red_pct = round((a_avg - b_avg) / a_avg * 100.0, 1) if (a_avg and b_avg and a_avg > 0) else None
 
     return {
         "note": "All metrics below are computed from synthetic demonstration events and test runs — not real-world clinical outcomes.",
@@ -73,6 +83,14 @@ def summary():
             "completed_followups": tasks_done,
             "total_followups": tasks_total,
         },
+        "timing_comparison": {
+            "method_a_manual_trials": len(m_a),
+            "method_a_manual_avg_ms": a_avg,
+            "method_b_voice_trials": len(m_b),
+            "method_b_voice_avg_ms": b_avg,
+            "time_reduction_pct": red_pct,
+            "status": "Measured (synthetic trials)" if red_pct is not None else "Not yet measured",
+        },
         "pilot_targets": PILOT_TARGETS,
     }
 
@@ -88,14 +106,16 @@ def run_benchmark(dataset_path=None):
     t0 = time.perf_counter()
     for case in cases:
         split = case.get("split", "dev")
-        sp = by_split.setdefault(split, {"total": 0, "name_ok": 0, "month_ok": 0, "bp_ok": 0, "sym_ok": 0, "neg_ok": 0, "all_ok": 0})
+        sp = by_split.setdefault(split, {"total": 0, "name_ok": 0, "month_ok": 0, "sys_ok": 0, "dia_ok": 0, "bp_ok": 0, "sym_ok": 0, "neg_ok": 0, "all_ok": 0, "failures": []})
         sp["total"] += 1
         rec = vp.parse_visit(case["text"])
         exp = case["expected"]
 
         n_ok = (rec.get("name") or "").lower() == (exp.get("name") or "").lower()
         m_ok = rec.get("pregnancy_month") == exp.get("pregnancy_month")
-        b_ok = (rec.get("bp_systolic") == exp.get("bp_systolic") and rec.get("bp_diastolic") == exp.get("bp_diastolic") and bool(rec.get("bp_not_taken")) == bool(exp.get("bp_not_taken", False)))
+        sys_ok = rec.get("bp_systolic") == exp.get("bp_systolic")
+        dia_ok = rec.get("bp_diastolic") == exp.get("bp_diastolic")
+        b_ok = (sys_ok and dia_ok and bool(rec.get("bp_not_taken")) == bool(exp.get("bp_not_taken", False)))
         s_ok = set(rec.get("symptoms") or []) == set(exp.get("symptoms") or [])
         neg_ok = True
         if "negated_symptoms" in exp:
@@ -103,11 +123,15 @@ def run_benchmark(dataset_path=None):
 
         if n_ok: sp["name_ok"] += 1
         if m_ok: sp["month_ok"] += 1
+        if sys_ok: sp["sys_ok"] += 1
+        if dia_ok: sp["dia_ok"] += 1
         if b_ok: sp["bp_ok"] += 1
         if s_ok: sp["sym_ok"] += 1
         if neg_ok: sp["neg_ok"] += 1
         if n_ok and m_ok and b_ok and s_ok and neg_ok:
             sp["all_ok"] += 1
+        else:
+            sp["failures"].append(case.get("id"))
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000, 2)
     report_splits = {}
@@ -115,8 +139,13 @@ def run_benchmark(dataset_path=None):
         tot = sp["total"] or 1
         report_splits[split] = {
             "total": sp["total"],
+            "passed_count": sp["all_ok"],
+            "failed_count": sp["total"] - sp["all_ok"],
+            "failure_ids": sp["failures"][:10],
             "name_accuracy": round(sp["name_ok"] / tot, 3),
             "month_accuracy": round(sp["month_ok"] / tot, 3),
+            "systolic_accuracy": round(sp["sys_ok"] / tot, 3),
+            "diastolic_accuracy": round(sp["dia_ok"] / tot, 3),
             "bp_accuracy": round(sp["bp_ok"] / tot, 3),
             "symptom_accuracy": round(sp["sym_ok"] / tot, 3),
             "negation_accuracy": round(sp["neg_ok"] / tot, 3),
