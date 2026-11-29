@@ -310,33 +310,48 @@ def parse_visit(text):
 
 
 def parse_answer(field, text):
-    """Targeted parse for a clarification answer."""
+    """Targeted parse for a clarification answer (also captures any co-mentioned symptoms/address)."""
     t = _norm(text)
+    out = {}
+    present, _, _, _ = parse_symptoms_detailed(t)
+    if present:
+        out["symptoms"] = present
+    addr = parse_address(t)
+    if addr:
+        out["address"] = addr
     if field == "name":
         words = [w for w in re.split(r"[\s,।.]+", t) if w and w.lower() not in NEG_START | NAME_STOP]
-        return {"name": _fmt_name(" ".join(words[:3]))} if words else {}
+        if words:
+            out["name"] = _fmt_name(" ".join(words[:3]))
+        return out
     if field == "pregnancy_month":
         m = re.search(r"\b(\d{1,2})\b", t)
         if m:
-            return {"pregnancy_month": int(m.group(1))}
+            out["pregnancy_month"] = int(m.group(1))
+            return out
         for w in re.split(r"[\s,।.]+", t.lower()):
             if w in NUMWORDS:
-                return {"pregnancy_month": NUMWORDS[w]}
-        return {}
+                out["pregnancy_month"] = NUMWORDS[w]
+                return out
+        return out
     if field == "bp":
         if is_bp_not_taken(t):
-            return {"bp_not_taken": True, "bp_systolic": None, "bp_diastolic": None}
+            out.update({"bp_not_taken": True, "bp_systolic": None, "bp_diastolic": None})
+            return out
         _, bp = parse_bp(t)
         if bp:
-            return {"bp_systolic": bp[0], "bp_diastolic": bp[1], "bp_not_taken": False}
+            out.update({"bp_systolic": bp[0], "bp_diastolic": bp[1], "bp_not_taken": False})
+            return out
         part = parse_partial_bp(t)
         if part:
-            return part
+            out.update(part)
+            return out
         t_digits = _words_to_bp_digits(t)
         nums = re.findall(r"\b(\d{2,3})\b", t_digits)
         if len(nums) >= 2:
-            return {"bp_systolic": int(nums[0]), "bp_diastolic": int(nums[1]), "bp_not_taken": False}
-    return {}
+            out.update({"bp_systolic": int(nums[0]), "bp_diastolic": int(nums[1]), "bp_not_taken": False})
+            return out
+    return out
 
 
 YES = (

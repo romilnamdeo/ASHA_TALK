@@ -80,7 +80,7 @@
 
             <div class="mic-zone">
               <button id="mic" aria-label="Start voice recording">🎤</button>
-              <div id="status" class="status-text" data-i18n="ready_status">Tap the microphone and speak</div>
+              <div id="status" class="status-text" role="status" aria-live="polite" data-i18n="ready_status">Tap the microphone and speak</div>
               <div class="voice-state-wrap">
                 <span id="state-pill" class="pill ok-pill" hidden>Ready</span>
                 <span id="conv-state-badge" class="pill neutral" hidden>IDLE</span>
@@ -101,7 +101,7 @@
               <b data-i18n="transcript_label">You said:</b> <span id="said" class="muted">—</span>
             </div>
 
-            <div id="question" class="question" hidden></div>
+            <div id="question" class="question" role="status" aria-live="polite" hidden></div>
             <div id="clarify-actions" class="row center-row" hidden>
               <button id="btn-speak-answer" class="btn" data-i18n="btn_speak_answer">🎙️ Speak Answer</button>
               <button id="btn-repeat-q" class="btn btn-outline" data-i18n="btn_repeat_q">🔊 Repeat Question</button>
@@ -150,10 +150,10 @@
             <div id="manual-edit" class="subcard" hidden>
               <h3 data-i18n="edit_title">Correct Information</h3>
               <div class="grid">
-                <label class="field-lbl"><span data-i18n="lbl_name">Patient Name *</span> <input id="edit-name"></label>
-                <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="edit-month" type="number" min="1" max="9"></label>
-                <label class="field-lbl"><span data-i18n="lbl_sys">BP Systolic (40–280)</span> <input id="edit-sys" type="number" min="40" max="280"></label>
-                <label class="field-lbl"><span data-i18n="lbl_dia">BP Diastolic (20–180)</span> <input id="edit-dia" type="number" min="20" max="180"></label>
+                <label class="field-lbl"><span data-i18n="lbl_name">Patient Name *</span> <input id="edit-name" autocomplete="name"></label>
+                <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="edit-month" type="number" inputmode="numeric" min="1" max="9"></label>
+                <label class="field-lbl"><span data-i18n="lbl_sys">BP Systolic (40–280)</span> <input id="edit-sys" type="number" inputmode="numeric" min="40" max="280"></label>
+                <label class="field-lbl"><span data-i18n="lbl_dia">BP Diastolic (20–180)</span> <input id="edit-dia" type="number" inputmode="numeric" min="20" max="180"></label>
               </div>
               <div class="small-note"><strong data-i18n="lbl_symptoms">Symptoms:</strong></div>
               <div id="edit-symptoms" class="sym-checks"></div>
@@ -271,8 +271,8 @@
               <label class="field-lbl"><span data-i18n="lbl_state">State</span> <input id="p-state"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_landmark">Landmark</span> <input id="p-landmark"></label>
               <label class="field-lbl"><span data-i18n="lbl_house_no">House No.</span> <input id="p-house"></label>
-              <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="p-month" type="number" min="1" max="9"></label>
-              <label class="field-lbl">Age (15–55) <input id="p-age" type="number" min="15" max="55"></label>
+              <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="p-month" type="number" inputmode="numeric" min="1" max="9"></label>
+              <label class="field-lbl">Age (15–55) <input id="p-age" type="number" inputmode="numeric" min="15" max="55"></label>
             </div>
             <div id="p-err" class="warn" hidden></div>
             <div class="row row-start">
@@ -427,7 +427,7 @@
             <div class="grid">
               <label class="field-lbl"><span data-i18n="lbl_worker_name">ASHA Name</span> <input id="s-name"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_id">ASHA ID (optional)</span> <input id="s-worker-id" placeholder="ASHA-101"></label>
-              <label class="field-lbl"><span data-i18n="lbl_worker_phone">Phone (fictional)</span> <input id="s-phone"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_phone">Phone (fictional)</span> <input id="s-phone" type="tel" inputmode="tel"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_village">Village</span> <input id="s-village"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_landmark">Landmark</span> <input id="s-landmark"></label>
             </div>
@@ -488,6 +488,13 @@
             </div>
             <div id="impact-metrics" class="stack" style="margin-top:10px"></div>
             <div id="bench-results" class="subcard" hidden style="margin-top:10px"></div>
+          </div>
+
+          <div class="card" id="pwa-install-card">
+            <h3>📱 Install ASHA Talk App (PWA)</h3>
+            <p class="muted small-note">On Android Chrome: open browser menu (⋮) → <strong>Install app</strong> or <strong>Add to Home screen</strong>. On iPhone Safari: Share → <strong>Add to Home Screen</strong>.</p>
+            <button id="btn-pwa-install" class="btn btn-sm" type="button" hidden>📲 Install App</button>
+            <div id="sw-update-msg" class="small-note muted" hidden></div>
           </div>
 
           <div class="card" id="auth-card">

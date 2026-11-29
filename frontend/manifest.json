@@ -3,6 +3,7 @@
   "short_name": "ASHA Talk",
   "description": "Voice-first maternal healthcare visit assistant for ASHA workers (demonstration prototype).",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f0fdfa",
   "theme_color": "#0f766e",

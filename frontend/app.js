@@ -93,11 +93,18 @@
   function api(path, body) {
     var hdrs = { "Content-Type": "application/json" };
     if (S.csrfToken) { hdrs["X-CSRF-Token"] = S.csrfToken; }
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var tid = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, 15000) : null;
     var opt = body === undefined
-      ? {}
+      ? (ctrl ? { signal: ctrl.signal } : {})
       : { method: "POST", headers: hdrs, body: JSON.stringify(body) };
+    if (body !== undefined && ctrl) { opt.signal = ctrl.signal; }
     return fetch(path, opt).then(function (r) {
+      if (tid) { clearTimeout(tid); }
       return r.json().then(function (j) { return { ok: r.ok, status: r.status, data: j }; });
+    }, function (err) {
+      if (tid) { clearTimeout(tid); }
+      throw err;
     });
   }
 
@@ -1873,6 +1880,73 @@
           loadSettingsPanels();
         }, function () {});
       };
+    }
+    setupMobileLifecycle();
+  }
+
+  function setupMobileLifecycle() {
+    if (typeof document !== "undefined" && document.addEventListener) {
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          stopListening();
+          try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+          S.speaking = false;
+          if (S.mode !== "idle" && !S.paused) { pauseConversation(); }
+          if (S.draft && typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(S.draft); }
+        }
+      });
+      document.addEventListener("focusin", function (e) {
+        var el = e && e.target;
+        if (el && (el.tagName === "INPUT" || el.tagName === "SELECT") && el.scrollIntoView) {
+          setTimeout(function () {
+            try { el.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (ex) {}
+          }, 180);
+        }
+      });
+    }
+    if (typeof addEventListener === "function") {
+      addEventListener("pagehide", function () {
+        stopListening();
+        if (S.draft && typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(S.draft); }
+      });
+      addEventListener("popstate", function () {
+        if ($("patient-profile") && !$("patient-profile").hidden) {
+          $("patient-profile").hidden = true;
+          return;
+        }
+        if ($("manual-edit") && !$("manual-edit").hidden) {
+          $("manual-edit").hidden = true;
+          return;
+        }
+        if ($("cmd-help") && !$("cmd-help").hidden) {
+          $("cmd-help").hidden = true;
+          return;
+        }
+      });
+      var deferredPrompt = null;
+      addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        if ($("btn-pwa-install")) {
+          $("btn-pwa-install").hidden = false;
+          $("btn-pwa-install").onclick = function () {
+            if (!deferredPrompt) { return; }
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function () {
+              deferredPrompt = null;
+              if ($("btn-pwa-install")) { $("btn-pwa-install").hidden = true; }
+            });
+          };
+        }
+      });
+    }
+    if (typeof navigator !== "undefined" && navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && reg.waiting && $("sw-update-msg")) {
+          $("sw-update-msg").hidden = false;
+          $("sw-update-msg").textContent = "A newer version of ASHA Talk is ready. Reload after finishing your current visit.";
+        }
+      }, function () {});
     }
   }
 
