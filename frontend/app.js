@@ -13,8 +13,16 @@
     LISTENING: "LISTENING",
     PROCESSING: "PROCESSING",
     CLARIFYING: "CLARIFYING",
-    CONFIRMING: "CONFIRMING",
-    REFERRAL_PROMPT: "REFERRAL_PROMPT",
+    READING_BACK: "READING_BACK",
+    WAITING_FOR_VISIT_CONFIRMATION: "WAITING_FOR_VISIT_CONFIRMATION",
+    CONFIRMING: "WAITING_FOR_VISIT_CONFIRMATION",
+    CORRECTING: "CORRECTING",
+    SAVING: "SAVING",
+    RISK_EVALUATION: "RISK_EVALUATION",
+    WAITING_FOR_REFERRAL_CONFIRMATION: "WAITING_FOR_REFERRAL_CONFIRMATION",
+    GPS_RETRIEVAL: "GPS_RETRIEVAL",
+    REFERRAL_PREPARATION: "REFERRAL_PREPARATION",
+    WAITING_FOR_DELIVERY_CONFIRMATION: "WAITING_FOR_DELIVERY_CONFIRMATION",
     COMPLETED: "COMPLETED",
     PAUSED: "PAUSED",
     ERROR_RECOVERY: "ERROR_RECOVERY"
@@ -28,6 +36,11 @@
     selectedPatient: null,
     idleTimer: null,
     lastBriefing: null,
+    referring: false,
+    lastPatientId: null,
+    lastReferralId: null,
+    gps: null,
+    publicDemo: false,
     draft: null,
     answering: null,
     parts: [],
@@ -677,9 +690,18 @@
 
     if (S.mode === "confirm") {
       return api("/api/classify", { text: text }).then(
-        function (r) { onConfirmWord(r.data.kind, text); },
+        function (r) {
+          var k = (r && r.ok && r.data && r.data.kind)
+            ? r.data.kind
+            : (typeof AshaLocalParser !== "undefined" && AshaLocalParser.classifyConfirmation ? AshaLocalParser.classifyConfirmation(text) : "unknown");
+          onConfirmWord(k, text);
+        },
         function () {
-          if (/^(haan|han|yes|sahi|ok|हो|हाँ|হ্যাঁ|હા)/i.test(text)) { return save(); }
+          var k = (typeof AshaLocalParser !== "undefined" && AshaLocalParser.classifyConfirmation)
+            ? AshaLocalParser.classifyConfirmation(text)
+            : (/^(haan|han|yes|sahi|ok|हो|हाँ|হ্যাঁ|હા)/i.test(text) ? "yes" : "unknown");
+          if (k === "yes") { return save(); }
+          if (k === "no") { return onConfirmWord("no", text); }
           offlineProcess(text);
         }
       );
@@ -687,11 +709,19 @@
     if (S.mode === "referral") {
       return api("/api/classify", { text: text }).then(
         function (r) {
-          if (r.data.kind === "yes") { sendReferral(); }
-          else if (r.data.kind === "no") { skipReferral(); }
-          else { ask(pickLocalized({ hi: "हाँ या नहीं बोलें।", en: "Please say yes or no.", hinglish: "Haan ya nahi bolein.", mr: "हो किंवा नाही म्हणा." })); }
+          var k = (r && r.ok && r.data && r.data.kind)
+            ? r.data.kind
+            : (typeof AshaLocalParser !== "undefined" && AshaLocalParser.classifyConfirmation ? AshaLocalParser.classifyConfirmation(text) : "unknown");
+          if (k === "yes") { sendReferral(); }
+          else if (k === "no") { skipReferral(); }
+          else { ask(pickLocalized({ hi: "हाँ या नहीं बोलें।", en: "Please say yes or no.", hinglish: "Haan ya nahi bolein.", mr: "हो किंवा नाही म्हणा.", bn: "হ্যাঁ বা না বলুন।", gu: "હા અથવા ના બોલો." })); }
         },
         function () {
+          var k = (typeof AshaLocalParser !== "undefined" && AshaLocalParser.classifyConfirmation)
+            ? AshaLocalParser.classifyConfirmation(text)
+            : (/^(haan|han|yes|sahi|ok|हो|हाँ|হ্যাঁ|હા)/i.test(text) ? "yes" : "unknown");
+          if (k === "yes") { return sendReferral(); }
+          if (k === "no") { return skipReferral(); }
           setVoiceState("offline", t("offline"));
           setStatus(t("offline_queued_status"));
         }
@@ -883,6 +913,7 @@
         }
         var d = r.data;
         S.visitId = d.visit_id;
+        S.lastPatientId = d.patient_id;
         S.lastRisk = d.risk;
         S.lastDue = d.next_visit_due;
         if ($("consent-check") && $("consent-check").checked && d.patient_id) {
@@ -978,41 +1009,103 @@
     finish();
   }
 
+  function validLatLng(lat, lng) {
+    return typeof lat === "number" && typeof lng === "number" &&
+      !isNaN(lat) && !isNaN(lng) &&
+      lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+  }
+
   function getPos() {
     return new Promise(function (res) {
-      if (!navigator.geolocation) { return res(null); }
+      if (typeof window !== "undefined" && window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        return res({ error: "insecure" });
+      }
+      if (!navigator.geolocation) { return res({ error: "unsupported" }); }
       navigator.geolocation.getCurrentPosition(
-        function (p) { res({ lat: p.coords.latitude, lng: p.coords.longitude }); },
-        function () { res(null); },
-        { timeout: 5000 }
+        function (p) {
+          var lat = p.coords.latitude, lng = p.coords.longitude;
+          if (!validLatLng(lat, lng)) { return res({ error: "invalid" }); }
+          res({
+            lat: lat,
+            lng: lng,
+            accuracy_m: p.coords.accuracy,
+            captured_at: new Date().toISOString(),
+            source: "browser_geolocation"
+          });
+        },
+        function (err) {
+          var code = err && err.code === 1 ? "denied" : (err && err.code === 3 ? "timeout" : "unavailable");
+          res({ error: code });
+        },
+        { timeout: 6000, enableHighAccuracy: true }
       );
     });
   }
 
-  function sendReferral() {
+  function updateRefGpsUI(pos) {
+    var box = $("ref-gps-status");
+    var mapLink = $("ref-maps-link");
+    if (!box) { return; }
+    box.hidden = false;
+    if (pos && validLatLng(pos.lat, pos.lng)) {
+      var accTxt = pos.accuracy_m != null ? " (±" + Math.round(pos.accuracy_m) + " m)" : "";
+      box.textContent = t("gps_captured") + accTxt + (S.publicDemo ? " [Session-only preview; not persisted in public demo]" : "");
+      if (mapLink) {
+        mapLink.hidden = false;
+        mapLink.href = "https://www.google.com/maps?q=" + pos.lat.toFixed(6) + "," + pos.lng.toFixed(6);
+      }
+    } else {
+      box.textContent = (pos && pos.error === "denied") ? t("gps_denied") : t("gps_unavailable");
+      if (mapLink) { mapLink.hidden = true; mapLink.href = "#"; }
+    }
+  }
+
+  function sendReferral(explicitPos) {
+    if (S.referring || !S.visitId) { return; }
+    S.referring = true;
     var st = store("asha") || {};
     $("refask").hidden = true;
     $("refstatus").textContent = t("ref_preparing");
-    getPos().then(function (pos) {
+    if ($("ref-gps-status")) {
+      $("ref-gps-status").hidden = false;
+      $("ref-gps-status").textContent = t("gps_getting");
+    }
+    var posPromise = explicitPos !== undefined ? Promise.resolve(explicitPos) : getPos();
+    posPromise.then(function (pos) {
+      S.gps = (pos && validLatLng(pos.lat, pos.lng)) ? pos : null;
+      updateRefGpsUI(pos);
       return api("/api/referrals", {
         visit_id: S.visitId,
-        lat: pos && pos.lat,
-        lng: pos && pos.lng,
+        lat: (!S.publicDemo && S.gps) ? S.gps.lat : null,
+        lng: (!S.publicDemo && S.gps) ? S.gps.lng : null,
+        accuracy_m: (!S.publicDemo && S.gps) ? S.gps.accuracy_m : null,
+        location_captured_at: (!S.publicDemo && S.gps) ? S.gps.captured_at : null,
+        location_source: S.publicDemo ? "public_demo_session_only" : (S.gps ? S.gps.source : "unavailable"),
         landmark: st.landmark,
         village: st.village,
         asha_name: st.name,
-        asha_phone: st.phone
+        asha_phone: st.phone,
+        asha_worker_id: st.worker_code
       });
     }).then(
       function (r) {
+        S.referring = false;
+        if (!r.ok) {
+          $("refstatus").textContent = t("err_save_fail") + ((r.data && r.data.error) || "");
+          return;
+        }
+        S.lastReferralId = r.data.referral_id;
         $("refmsg").hidden = false;
         $("refmsg").textContent = r.data.message || r.data.error;
-        $("refstatus").textContent = (r.data.delivery || "") +
-          (r.data.maps_link ? "" : " (GPS unavailable: village/landmark included)");
+        $("refstatus").textContent = (r.data.delivery || "") + " · Status: " + (r.data.status || "pending");
+        if ($("ref-controls")) { $("ref-controls").hidden = false; }
         finish();
         refreshDash();
       },
-      function () { $("refstatus").textContent = t("err_save_fail"); }
+      function () {
+        S.referring = false;
+        $("refstatus").textContent = t("err_save_fail");
+      }
     );
   }
 
@@ -1248,12 +1341,13 @@
       });
       timeline.sort(function (a, b) { return String(b.ts).localeCompare(String(a.ts)); });
 
+      var addrLine = [p.house_no, p.village, p.block, p.district, p.state].filter(Boolean).join(", ");
       prof.innerHTML =
         '<div class="row"><h3>' + esc(p.name) + " (" + esc(p.patient_code) + ")</h3>" +
         '<div class="row row-start">' +
         '<button class="btn btn-sm btn-outline" id="btn-read-prev-bp">' + esc(t("btn_read_prev_bp")) + "</button>" +
         '<button class="btn btn-sm btn-outline" id="btn-close-prof">' + esc(t("btn_cancel")) + "</button></div></div>" +
-        '<p class="muted">' + esc(t("lbl_worker_village")) + ": " + esc(p.village || "—") + " · " + esc(p.created_at) + "</p>" +
+        '<p class="muted">' + esc(t("lbl_worker_village")) + ": " + esc(addrLine || p.village || "—") + (p.landmark ? " · " + esc(p.landmark) : "") + " · " + esc(p.created_at) + "</p>" +
         '<div id="bp-chart" class="bp-chart-wrap"></div><div id="bp-chart-detail" class="small-note muted"></div>' +
         "<h4>Visit &amp; BP History (" + visits.length + ")</h4>" +
         (visits.length
@@ -1520,12 +1614,22 @@
       api("/api/patients", {
         name: name,
         village: $("p-village").value.trim() || null,
+        block: $("p-block") ? ($("p-block").value.trim() || null) : null,
+        district: $("p-district") ? ($("p-district").value.trim() || null) : null,
+        state: $("p-state") ? ($("p-state").value.trim() || null) : null,
+        landmark: $("p-landmark") ? ($("p-landmark").value.trim() || null) : null,
+        house_no: $("p-house") ? ($("p-house").value.trim() || null) : null,
         pregnancy_month: mo,
         age: age
       }).then(function () {
         $("add-patient-box").hidden = true;
         $("p-name").value = "";
         $("p-village").value = "";
+        if ($("p-block")) { $("p-block").value = ""; }
+        if ($("p-district")) { $("p-district").value = ""; }
+        if ($("p-state")) { $("p-state").value = ""; }
+        if ($("p-landmark")) { $("p-landmark").value = ""; }
+        if ($("p-house")) { $("p-house").value = ""; }
         $("p-month").value = "";
         $("p-age").value = "";
         loadPatients();
@@ -1560,17 +1664,19 @@
 
     api("/api/config").then(
       function (r) {
-        $("b-ai").textContent = r.data.ai_key_set ? "AI: on" : "AI key not set (built-in parser)";
-        $("b-ai").className = "badge " + (r.data.ai_key_set ? "on" : "off");
-        $("b-tg").textContent = r.data.telegram_set ? "Telegram: on" : "Telegram key not set (preview only)";
-        $("b-tg").className = "badge " + (r.data.telegram_set ? "on" : "off");
+        S.publicDemo = Boolean(r.data.public_demo);
+        $("b-ai").textContent = r.data.ai_key_set ? "AI Provider Configured" : "Built-in Parser Active";
+        $("b-ai").className = "badge " + (r.data.ai_key_set ? "on" : "neutral");
+        var tgLive = r.data.telegram_set && !r.data.public_demo;
+        $("b-tg").textContent = tgLive ? "Telegram: Configured" : "Telegram Preview Mode";
+        $("b-tg").className = "badge " + (tgLive ? "on" : "off");
         if ($("sys-status")) {
           $("sys-status").innerHTML =
             '<div class="frow"><span>Application Version</span><b>' + esc(r.data.version) + "</b></div>" +
             '<div class="frow"><span>Clinical Rule Set</span><b>' + esc(r.data.rule_version) + " (" + esc(r.data.review_status) + ")</b></div>" +
             '<div class="frow"><span>Speech Recognition</span><b>' + esc(r.data.stt) + "</b></div>" +
-            '<div class="frow"><span>AI Provider (Anthropic)</span><b>' + (r.data.ai_key_set ? "Configured (" + esc(r.data.model) + ")" : "Not configured — using built-in deterministic parser") + "</b></div>" +
-            '<div class="frow"><span>Telegram Referral Bot</span><b>' + (r.data.telegram_set ? "Configured" : "Not configured — preview mode only") + "</b></div>" +
+            '<div class="frow"><span>AI Provider (Anthropic)</span><b>' + (r.data.ai_key_set ? "AI Provider Configured (" + esc(r.data.model) + ")" : "Built-in Parser Active (no key needed)") + "</b></div>" +
+            '<div class="frow"><span>Telegram Referral Bot</span><b>' + (tgLive ? "Configured" : "Telegram Preview Mode (no external sends)") + "</b></div>" +
             '<div class="frow"><span>Maps Integration</span><b>Browser Geolocation + Google Maps Links</b></div>';
         }
       },
@@ -1620,6 +1726,67 @@
       };
     }
     if ($("btn-cancel-visit")) { $("btn-cancel-visit").onclick = discardVisit; }
+    if ($("ref-confirm-btn")) {
+      $("ref-confirm-btn").onclick = function () {
+        if (!S.lastReferralId) { return; }
+        api("/api/referrals/" + S.lastReferralId + "/confirm", {}).then(function (r) {
+          if (r.ok) {
+            $("refstatus").textContent = "Referral confirmed ✅ (" + (r.data.status || "confirmed") + ")";
+            refreshDash();
+          }
+        }, function () {});
+      };
+    }
+    if ($("ref-gps-retry")) {
+      $("ref-gps-retry").onclick = function () {
+        if ($("ref-gps-status")) { $("ref-gps-status").textContent = t("gps_getting"); }
+        getPos().then(function (pos) {
+          S.gps = (pos && validLatLng(pos.lat, pos.lng)) ? pos : null;
+          updateRefGpsUI(pos);
+        });
+      };
+    }
+    if ($("ref-gps-remove")) {
+      $("ref-gps-remove").onclick = function () {
+        S.gps = null;
+        updateRefGpsUI({ error: "unavailable" });
+      };
+    }
+    if ($("ref-copy")) {
+      $("ref-copy").onclick = function () {
+        var txt = $("refmsg") ? $("refmsg").textContent : "";
+        if (navigator.clipboard && txt) { navigator.clipboard.writeText(txt).catch(function () {}); }
+        $("refstatus").textContent = "Referral preview copied to clipboard.";
+      };
+    }
+    if ($("ref-view-patient")) {
+      $("ref-view-patient").onclick = function () {
+        if (S.lastPatientId) {
+          showSection("patients");
+          viewPatient(S.lastPatientId);
+        }
+      };
+    }
+    if ($("btn-save-worker")) {
+      $("btn-save-worker").onclick = function () {
+        var payload = {
+          name: $("s-name") ? $("s-name").value.trim() : "",
+          worker_code: $("s-worker-id") ? $("s-worker-id").value.trim() : "",
+          phone: $("s-phone") ? $("s-phone").value.trim() : "",
+          village: $("s-village") ? $("s-village").value.trim() : ""
+        };
+        var cur = store("asha") || {};
+        cur.name = payload.name; cur.worker_code = payload.worker_code;
+        cur.phone = payload.phone; cur.village = payload.village;
+        cur.landmark = $("s-landmark") ? $("s-landmark").value.trim() : "";
+        store("asha", cur);
+        api("/api/worker/profile", payload).then(function (r) {
+          if ($("worker-save-msg")) {
+            $("worker-save-msg").textContent = r.ok ? "Worker profile saved ✅" : (r.data.error || "Save failed");
+          }
+        }, function () {});
+      };
+    }
     if ($("btn-brief-listen")) { $("btn-brief-listen").onclick = speakBriefing; }
     if ($("btn-brief-repeat")) { $("btn-brief-repeat").onclick = speakBriefing; }
     if ($("btn-brief-stop")) {

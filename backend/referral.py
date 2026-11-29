@@ -9,10 +9,19 @@ import urllib.request
 def maps_link(lat, lng):
     if lat is None or lng is None:
         return None
-    return "https://www.google.com/maps?q=%s,%s" % (lat, lng)
+    try:
+        la = float(lat)
+        lo = float(lng)
+    except (TypeError, ValueError):
+        return None
+    if not (-90.0 <= la <= 90.0 and -180.0 <= lo <= 180.0):
+        return None
+    return "https://www.google.com/maps?q=%s,%s" % (round(la, 6), round(lo, 6))
 
 
-def build_message(visit, reasons, asha_name, asha_phone, village, landmark, link, symptoms=None):
+def build_message(visit, reasons, asha_name, asha_phone, village, landmark, link, symptoms=None,
+                  patient_code=None, patient_address=None, asha_worker_id=None,
+                  accuracy_m=None, location_source=None, destination="ANM / PHC"):
     bp_line = (
         "BP: %s/%s" % (visit["bp_systolic"], visit["bp_diastolic"])
         if visit.get("bp_systolic")
@@ -20,17 +29,32 @@ def build_message(visit, reasons, asha_name, asha_phone, village, landmark, link
     )
     sym_list = symptoms if symptoms is not None else json.loads(visit.get("symptoms") or "[]")
     sym_line = "Symptoms: " + (", ".join(s.replace("_", " ") for s in sym_list) if sym_list else "none reported")
+    gps_line = link or "GPS not available"
+    if link and accuracy_m is not None:
+        gps_line += f" (accuracy ±{round(float(accuracy_m))}m, source: {location_source or 'ASHA device'})"
+    elif link and location_source:
+        gps_line += f" (source: {location_source})"
     lines = [
         "URGENT REFERRAL (ASHA Talk prototype - synthetic data)",
         "Time: %s" % dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
-        "Patient: %s, %s months pregnant" % (visit["name"], visit.get("pregnancy_month") or "?"),
+        "Destination: %s" % destination,
+        "Patient: %s%s, %s months pregnant" % (
+            visit["name"],
+            f" ({patient_code})" if patient_code else "",
+            visit.get("pregnancy_month") or "?",
+        ),
         bp_line,
         sym_line,
         "Reason: " + ", ".join(reasons or ["worker-confirmed referral"]),
+        "Patient Address: %s" % (patient_address or village or "not given"),
         "Village: %s" % (village or "not given"),
         "Landmark: %s" % (landmark or "not given"),
-        "Location: %s" % (link or "GPS not available"),
-        "ASHA: %s %s" % (asha_name or "not given", asha_phone or ""),
+        "ASHA Captured Location: %s" % gps_line,
+        "ASHA Worker: %s%s %s" % (
+            asha_name or "not given",
+            f" [{asha_worker_id}]" if asha_worker_id else "",
+            asha_phone or "",
+        ),
     ]
     return "\n".join(lines)
 

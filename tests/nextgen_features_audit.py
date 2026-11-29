@@ -269,6 +269,74 @@ def main():
         if os.path.exists(tmp_db2):
             os.remove(tmp_db2)
 
+    # --- 9. P0/P1/P2 Regression: Confirmation, Address, Worker Profile, GPS & Public Demo Guard ---
+    import referral as ref_mod
+
+    for phrase in ("Haan", "Haan ji", "Ji haan", "Confirm", "हाँ।", "बिल्कुल", "Sahi hai, koi dikkat nahi", "yes, normal"):
+        check(visit_parser.classify_confirmation(phrase) == "yes", f"Confirmation phrase '{phrase}' -> yes")
+    for phrase in ("Nahi", "Galat hai", "Wrong"):
+        check(visit_parser.classify_confirmation(phrase) == "no", f"Negative phrase '{phrase}' -> no")
+
+    addr = visit_parser.parse_address("Sunita Rampur gaon mein rehti hai, Panagar block, Jabalpur district, government school ke paas")
+    check(
+        addr.get("village") == "Rampur" and addr.get("block") == "Panagar" and addr.get("district") == "Jabalpur",
+        f"Address extracted cleanly: {addr}",
+    )
+
+    check(ref_mod.maps_link(999, 77) is None, "Invalid GPS latitude rejected")
+    check(ref_mod.maps_link(23.1815, 79.9864) == "https://www.google.com/maps?q=23.1815,79.9864", "Valid GPS produces Google Maps link")
+
+    st_wp, wp_res = req("POST", "/api/worker/profile", {"name": "Sunita ASHA", "worker_code": "ASHA-101", "village": "Rampur", "phone": "9999900001"})
+    check(st_wp == 200 and wp_res["profile"]["worker_code"] == "ASHA-101", "Worker profile saved")
+    st_wg, wg_res = req("GET", "/api/worker/profile")
+    check(st_wg == 200 and wg_res["profile"]["name"] == "Sunita ASHA", "Worker profile retrieved")
+
+    st_pa, pa_res = req("POST", "/api/patients", {"name": "Sunita Address Test", "village": "Rampur", "block": "Panagar", "district": "Jabalpur", "state": "Madhya Pradesh", "landmark": "Government Primary School", "pregnancy_month": 7})
+    check(st_pa == 200 and pa_res["patient"]["block"] == "Panagar" and pa_res["patient"]["district"] == "Jabalpur", "Patient created with full address")
+    pid_a = pa_res["patient"]["id"]
+    st_pu, pu_res = req("POST", f"/api/patients/{pid_a}/update", {"house_no": "14B"})
+    check(st_pu == 200 and pu_res["patient"]["house_no"] == "14B", "Patient address updated safely")
+
+    # End-to-end Sunita RED visit -> Referral -> Confirm -> Duplicate referral idempotency
+    st_sv, sv_res = req("POST", "/api/visits", {
+        "client_id": "p0-sunita-" + str(os.getpid()),
+        "record": {"name": "Sunita Address Test", "pregnancy_month": 7, "bp_systolic": 150, "bp_diastolic": 100, "symptoms": ["swelling"]},
+        "raw_text": "Sunita 7 months BP 150/100 swelling",
+        "language": "hi-IN",
+        "source": "voice",
+    })
+    check(st_sv == 200 and sv_res.get("referral_suggested") is True, "RED visit saved & referral suggested")
+    vid_a = sv_res["visit_id"]
+    st_r1, r1 = req("POST", "/api/referrals", {"visit_id": vid_a, "lat": 23.1815, "lng": 79.9864, "accuracy_m": 12.5})
+    st_r2, r2 = req("POST", "/api/referrals", {"visit_id": vid_a, "lat": 23.1815, "lng": 79.9864})
+    check(st_r1 == 200 and r1["referral_id"] == r2["referral_id"], "Duplicate referral creation prevented for same visit_id")
+    check("Panagar" in r1.get("patient_address", "") and "ASHA-101" in r1.get("message", ""), "Referral preview includes patient address & worker ID")
+    st_rc, rc = req("POST", f"/api/referrals/{r1['referral_id']}/confirm", {})
+    check(st_rc == 200 and rc.get("status") == "confirmed", "Referral confirmation endpoint succeeds")
+
+    # Public Demo GPS & Telegram privacy guard
+    orig_pub = os.environ.get("ASHA_PUBLIC_DEMO")
+    orig_tg = os.environ.get("TELEGRAM_BOT_TOKEN")
+    os.environ["ASHA_PUBLIC_DEMO"] = "1"
+    os.environ["TELEGRAM_BOT_TOKEN"] = "fake-token"
+    try:
+        orig_db3 = db.DB_PATH
+        fd3, tmp_db3 = tempfile.mkstemp(suffix=".db")
+        os.close(fd3)
+        db.DB_PATH = tmp_db3
+        db.init()
+        v_id3, _, _, _ = db.save_visit({"name": "Demo Privacy", "pregnancy_month": 7, "bp_systolic": 150, "bp_diastolic": 100, "symptoms": ["swelling"]}, "t", "hi-IN", "voice", "red", 1)
+        st_pd, pd_res = srv.api_referral({"visit_id": v_id3, "lat": 28.6139, "lng": 77.2090})
+        check(st_pd == 200 and pd_res["maps_link"] is None and "public demo" in pd_res["delivery"].lower(), "ASHA_PUBLIC_DEMO=1 strips real visitor GPS and forces preview-only")
+    finally:
+        db.DB_PATH = orig_db3
+        if os.path.exists(tmp_db3):
+            os.remove(tmp_db3)
+        if orig_pub is None: os.environ.pop("ASHA_PUBLIC_DEMO", None)
+        else: os.environ["ASHA_PUBLIC_DEMO"] = orig_pub
+        if orig_tg is None: os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+        else: os.environ["TELEGRAM_BOT_TOKEN"] = orig_tg
+
     print(f"\nNEXT-GEN AUDIT SUMMARY: {PASSED} passed, {FAILED} failed")
     sys.exit(1 if FAILED else 0)
 

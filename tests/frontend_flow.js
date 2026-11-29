@@ -35,7 +35,7 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } c
 
 (async () => {
   await sleep(350);
-  ok(els["b-ai"].textContent.includes("not set"), "badge shows 'AI key not set' without a key");
+  ok(els["b-ai"].textContent.includes("Built-in Parser Active"), "badge shows 'Built-in Parser Active' without a key");
   await fetch("/api/demo/reset", { method: "POST", body: "{}" });
 
   A.handle("Poonam hai, teen mahine."); await sleep(400);
@@ -55,7 +55,7 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } c
   ok(/^<div class="frow"><span>नाम \(Name\)<\/span><b>Poonam<\/b>/.test(els.fields.innerHTML), "name stays Poonam after correction");
 
   A.handle("haan"); await sleep(800);
-  ok(els.refmsg.textContent.includes("Poonam") && els.refstatus.textContent.includes("Telegram key not set"), "referral preview built, Telegram key-not-set message shown");
+  ok(els.refmsg.textContent.includes("Poonam") && els.refstatus.textContent.includes("Telegram key not set"), "referral preview built, Telegram preview-only status shown");
   ok(A.esc("<img onerror=x>") === "&lt;img onerror=x&gt;", "esc() escapes HTML");
 
   console.log("FRONTEND FLOW OK");

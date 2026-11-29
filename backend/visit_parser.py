@@ -296,6 +296,7 @@ def parse_visit(text):
         "past_symptoms": past,
         "iron_tablets": iron,
         "tt_injection": tt,
+        "address": parse_address(text),
         "bp_readings_heard": len(readings),
         "bp_changed": len(set(readings)) > 1,
         "missing_fields": missing,
@@ -339,21 +340,80 @@ def parse_answer(field, text):
 
 
 YES = (
-    "haan", "han ", "haa", "yes", "sahi", "theek", "ठीक", "सही", "हाँ", "हां", "हा ",
-    "ok", "okay", "correct", "bilkul", "हो", "बरोबर", "হ্যাঁ", "ঠিক আছে", "હા", "બરાબર",
+    "haan ji", "ji haan", "haan", "han", "haa", "yes", "yeah", "yep",
+    "sahi hai", "sahi", "theek hai", "theek", "thik hai", "thik",
+    "confirm", "confirmed", "ok", "okay", "correct", "bilkul",
+    "हाँ जी", "हां जी", "हाँ", "हां", "हा", "ठीक है", "ठीक", "सही है", "सही", "बिल्कुल",
+    "होय", "हो", "बरोबर", "হ্যাঁ", "ঠিক আছে", "હા", "બરાબર",
 )
 NO = (
-    "nahi", "nahin", "no", "galat", "wrong", "नहीं", "नही", "गलत", "ग़लत",
+    "nahi", "nahin", "no", "nope", "galat hai", "galat", "wrong",
+    "correct karo", "change karo", "badlo",
+    "नहीं", "नही", "गलत है", "गलत", "ग़लत",
     "नाही", "चूक", "না", "ভুল", "નથી", "ના", "ખોટું",
 )
 
 
+def _has_phrase(t_clean, phrases):
+    for p in phrases:
+        if re.search(r"(?:^|\s)" + re.escape(p) + r"(?:\s|$)", t_clean):
+            return True
+    return False
+
+
 def classify_confirmation(text):
-    t = " " + _norm(text).lower() + " "
-    if parse_bp(t)[1] or parse_partial_bp(t) or parse_month(t) is not None or parse_symptoms(t):
+    t_raw = _norm(text).lower()
+    t_clean = re.sub(r"[।.,!?'\";:()\-]+", " ", t_raw)
+    t_clean = re.sub(r"\s+", " ", t_clean).strip()
+    if not t_clean:
+        return "unknown"
+    if parse_bp(t_raw)[1] or parse_partial_bp(t_raw) or parse_month(t_raw) is not None or parse_symptoms(t_raw):
         return "correction"
-    if any(w in t for w in NO):
+    # Ignore "koi dikkat nahi" / "no problem" when paired with confirmation
+    t_no_check = re.sub(r"\b(?:koi\s+(?:dikkat|pareshani|problem)\s+nahi|no\s+problem)\b", " ", t_clean).strip()
+    has_no = _has_phrase(t_no_check, NO)
+    has_yes = _has_phrase(t_clean, YES)
+    if has_no and not has_yes:
         return "no"
-    if any(w in t for w in YES):
+    if has_yes and not has_no:
+        return "yes"
+    if has_no:
+        return "no"
+    if has_yes:
         return "yes"
     return "unknown"
+
+
+def parse_address(text):
+    """Extract explicit residential address fields without guessing missing parts."""
+    t = _norm(text)
+    out = {}
+    m_v = re.search(r"\b([A-Za-z\u0900-\u0CFF][A-Za-z\u0900-\u0CFF\s]{1,28}?)\s+(?:gaon|gaav|village|gram|गाँव|गांव|ग्राम)\b", t, re.I)
+    if not m_v:
+        m_v = re.search(r"\b(?:village|gaon|ग्राम|गाँव)\s*[:\-]?\s*([A-Za-z\u0900-\u0CFF]+)", t, re.I)
+    if m_v:
+        cand = m_v.group(1).strip().split()[-1]
+        if cand.lower() not in NAME_STOP:
+            out["village"] = _fmt_name(cand)
+    m_b = re.search(r"\b([A-Za-z\u0900-\u0CFF][A-Za-z\u0900-\u0CFF\s]{1,28}?)\s+(?:block|tehsil|taluka|ब्लॉक|प्रखंड)\b", t, re.I)
+    if not m_b:
+        m_b = re.search(r"\b(?:block|ब्लॉक)\s*[:\-]?\s*([A-Za-z\u0900-\u0CFF]+)", t, re.I)
+    if m_b:
+        out["block"] = _fmt_name(m_b.group(1).strip().split()[-1])
+    m_d = re.search(r"\b([A-Za-z\u0900-\u0CFF][A-Za-z\u0900-\u0CFF\s]{1,28}?)\s+(?:district|zila|jila|जिला)\b", t, re.I)
+    if not m_d:
+        m_d = re.search(r"\b(?:district|zila|jila|जिला)\s*[:\-]?\s*([A-Za-z\u0900-\u0CFF]+)", t, re.I)
+    if m_d:
+        out["district"] = _fmt_name(m_d.group(1).strip().split()[-1])
+    m_s = re.search(r"\b(Madhya Pradesh|Uttar Pradesh|Maharashtra|Gujarat|West Bengal|Bihar|Rajasthan|Odisha|Karnataka|Tamil Nadu|Kerala|Assam)\b", t, re.I)
+    if m_s:
+        out["state"] = m_s.group(1).title()
+    m_l = re.search(r"(?:near|opposite|ke paas|ke samne|पाशी|जवळ|के पास)\s+([A-Za-z0-9\u0900-\u0CFF\s]{2,40}?)(?=[,।.]|$)", t, re.I)
+    if not m_l:
+        m_l = re.search(r"([A-Za-z0-9\u0900-\u0CFF\s]{2,40}?)\s+(?:ke paas|ke samne|के पास|जवळ)\b", t, re.I)
+    if m_l:
+        out["landmark"] = m_l.group(1).strip(" ,।.")
+    m_h = re.search(r"\b(?:house\s*(?:no|number|#)|makan\s*(?:no|number)|मकान\s*नंबर)\s*[:\-]?\s*([A-Za-z0-9\-\/]+)", t, re.I)
+    if m_h:
+        out["house_no"] = m_h.group(1).strip()
+    return out

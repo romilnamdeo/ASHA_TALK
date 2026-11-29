@@ -42,7 +42,7 @@
           <span id="b-ai" class="badge">AI: …</span>
           <span id="b-tg" class="badge">Telegram: …</span>
         </div>
-        <button id="sync" class="btn btn-outline full-w">🔄 Sync (<span id="qn">0</span> waiting)</button>
+        <button id="sync" class="btn btn-outline full-w">🔄 Pending Sync: <span id="qn">0</span></button>
       </div>
     </aside>
 
@@ -183,8 +183,17 @@
               <button id="ref-yes" class="btn btn-danger" data-i18n="ref_yes">🏥 Prepare Referral</button>
               <button id="ref-no" class="btn btn-outline" data-i18n="ref_no">Decline</button>
             </div>
+            <div id="ref-gps-status" class="small-note info-box" hidden></div>
             <pre id="refmsg" class="pre" hidden></pre>
             <div id="refstatus" class="small-note"></div>
+            <div id="ref-controls" class="row row-start" hidden style="margin-top:10px">
+              <button id="ref-confirm-btn" class="btn btn-ok btn-sm" type="button" data-i18n="btn_confirm_ref">✅ Confirm Referral</button>
+              <button id="ref-gps-retry" class="btn btn-outline btn-sm" type="button" data-i18n="btn_retry_gps">📍 Retry GPS</button>
+              <button id="ref-gps-remove" class="btn btn-outline btn-sm" type="button" data-i18n="btn_remove_gps">✖ Remove Location</button>
+              <a id="ref-maps-link" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener" hidden data-i18n="btn_open_asha_map">🗺️ Open ASHA's Captured Location</a>
+              <button id="ref-copy" class="btn btn-outline btn-sm" type="button" data-i18n="btn_copy_ref">📋 Copy Preview</button>
+              <button id="ref-view-patient" class="btn btn-outline btn-sm" type="button" data-i18n="btn_view_patient">👩 View Patient</button>
+            </div>
           </section>
         </section>
 
@@ -257,6 +266,11 @@
             <div class="grid">
               <label class="field-lbl"><span data-i18n="lbl_name">Patient Name *</span> <input id="p-name"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_village">Village</span> <input id="p-village"></label>
+              <label class="field-lbl"><span data-i18n="lbl_block">Block</span> <input id="p-block"></label>
+              <label class="field-lbl"><span data-i18n="lbl_district">District</span> <input id="p-district"></label>
+              <label class="field-lbl"><span data-i18n="lbl_state">State</span> <input id="p-state"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_landmark">Landmark</span> <input id="p-landmark"></label>
+              <label class="field-lbl"><span data-i18n="lbl_house_no">House No.</span> <input id="p-house"></label>
               <label class="field-lbl"><span data-i18n="lbl_month">Pregnancy Duration (1–9 months)</span> <input id="p-month" type="number" min="1" max="9"></label>
               <label class="field-lbl">Age (15–55) <input id="p-age" type="number" min="15" max="55"></label>
             </div>
@@ -412,9 +426,14 @@
             <h3 data-i18n="worker_title">ASHA Worker Profile (Demo)</h3>
             <div class="grid">
               <label class="field-lbl"><span data-i18n="lbl_worker_name">ASHA Name</span> <input id="s-name"></label>
+              <label class="field-lbl"><span data-i18n="lbl_worker_id">ASHA ID (optional)</span> <input id="s-worker-id" placeholder="ASHA-101"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_phone">Phone (fictional)</span> <input id="s-phone"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_village">Village</span> <input id="s-village"></label>
               <label class="field-lbl"><span data-i18n="lbl_worker_landmark">Landmark</span> <input id="s-landmark"></label>
+            </div>
+            <div class="row row-start" style="margin-top:10px">
+              <button id="btn-save-worker" class="btn btn-sm" type="button" data-i18n="btn_save_worker">💾 Save Worker Profile</button>
+              <span id="worker-save-msg" class="small-note muted"></span>
             </div>
           </div>
 

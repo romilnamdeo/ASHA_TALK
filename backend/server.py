@@ -144,13 +144,14 @@ FIELDS = (
     "symptoms",
     "iron_tablets",
     "tt_injection",
+    "address",
     "uncertain_fields",
     "correction_details",
 )
 
 
 def empty():
-    return {k: None for k in FIELDS} | {"symptoms": [], "uncertain_fields": [], "bp_not_taken": False}
+    return {k: None for k in FIELDS} | {"symptoms": [], "uncertain_fields": [], "bp_not_taken": False, "address": {}}
 
 
 def merge(base, new, union_symptoms=True):
@@ -161,6 +162,12 @@ def merge(base, new, union_symptoms=True):
             out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
         elif k == "uncertain_fields":
             out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
+        elif k == "address":
+            merged_addr = dict(base.get("address") or {})
+            for ak, av in (v or {}).items():
+                if av:
+                    merged_addr[ak] = av
+            out[k] = merged_addr
         elif v is not None:
             out[k] = v
     return out
@@ -387,18 +394,67 @@ def api_referral(b):
         return 404, {"error": "visit not found"}
     syms = json.loads(v["symptoms"] or "[]")
     risk = check_risk({"bp_systolic": v["bp_systolic"], "bp_diastolic": v["bp_diastolic"], "symptoms": syms})
-    lat, lng = b.get("lat"), b.get("lng")
-    link = referral.maps_link(lat, lng)
-    village = b.get("village") or v.get("village")
+
+    prof = db.get_patient_profile(v["patient_id"]) if v.get("patient_id") else None
+    pat = (prof or {}).get("patient") or {}
+    worker = db.get_worker_profile() or {}
+
+    addr_parts = [pat.get(k) for k in ("house_no", "village", "block", "district", "state") if pat.get(k)]
+    patient_address = ", ".join(addr_parts) if addr_parts else (b.get("patient_address") or v.get("village") or "")
+    village = pat.get("village") or b.get("village") or v.get("village")
+    landmark = pat.get("landmark") or b.get("landmark")
+    asha_name = b.get("asha_name") or worker.get("name") or v.get("asha_name")
+    asha_phone = b.get("asha_phone") or worker.get("phone")
+    asha_wid = b.get("asha_worker_id") or worker.get("worker_code")
+
+    public_demo = os.environ.get("ASHA_PUBLIC_DEMO") == "1"
+    if public_demo:
+        lat, lng, link = None, None, None
+        acc_m = None
+        cap_at = None
+        loc_src = "not stored in public demo"
+    else:
+        lat, lng = b.get("lat"), b.get("lng")
+        link = referral.maps_link(lat, lng)
+        if not link:
+            lat, lng = None, None
+        acc_m = b.get("accuracy_m") if link else None
+        cap_at = b.get("location_captured_at") if link else None
+        loc_src = (b.get("location_source") or "browser_geolocation") if link else "unavailable"
+
     top = [a["reason_en"] for a in risk["alerts"] if a["level"] == risk["level"]]
-    msg = referral.build_message(v, top, b.get("asha_name"), b.get("asha_phone"), village, b.get("landmark"), link, symptoms=syms)
-    if os.environ.get("ASHA_PUBLIC_DEMO") == "1":
+    msg = referral.build_message(
+        v, top, asha_name, asha_phone, village, landmark, link,
+        symptoms=syms,
+        patient_code=pat.get("patient_code"),
+        patient_address=patient_address,
+        asha_worker_id=asha_wid,
+        accuracy_m=acc_m,
+        location_source=loc_src if link else None,
+    )
+    if public_demo:
         delivery, sent_ok = "preview only (public demo mode)", False
     else:
         delivery, sent_ok = referral.send_with_status(msg)
     status = "sent" if sent_ok else "pending"
-    rid = db.add_referral(v["id"], v["name"], village, b.get("landmark"), lat, lng, link, msg, delivery, status=status)
-    return 200, {"referral_id": rid, "message": msg, "maps_link": link, "delivery": delivery, "status": status}
+    rid = db.add_referral(
+        v["id"], v["name"], village, landmark, lat, lng, link, msg, delivery, status=status,
+        accuracy_m=acc_m, location_captured_at=cap_at, location_source=loc_src,
+        patient_address=patient_address, asha_worker_id=asha_wid, confirmed=1 if b.get("confirmed") else 0,
+    )
+    return 200, {
+        "referral_id": rid,
+        "patient_code": pat.get("patient_code"),
+        "patient_address": patient_address,
+        "asha_name": asha_name,
+        "asha_worker_id": asha_wid,
+        "message": msg,
+        "maps_link": link,
+        "accuracy_m": acc_m,
+        "location_source": loc_src,
+        "delivery": delivery,
+        "status": status,
+    }
 
 
 def api_referral_decline(b):
@@ -455,6 +511,8 @@ def api_config(_b=None):
         "ai_key_set": llm.key_set(),
         "model": os.environ.get("LLM_MODEL", "claude-sonnet-5-5"),
         "telegram_set": referral.telegram_configured(),
+        "public_demo": os.environ.get("ASHA_PUBLIC_DEMO") == "1",
+        "telegram_preview_only": os.environ.get("ASHA_PUBLIC_DEMO") == "1" or not referral.telegram_configured(),
         "stt": "browser (Web Speech API, no key needed)",
         "rule_version": RULE_VERSION,
         "review_status": REVIEW_STATUS,
@@ -588,6 +646,11 @@ class H(BaseHTTPRequestHandler):
             if err:
                 return self._send(*err)
             return self._send(200, db.export_all())
+        if u.path == "/api/worker/profile":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            return self._send(200, {"profile": db.get_worker_profile(sess.get("user_id"))})
         if u.path == "/api/patients":
             sess, err = self._require_auth()
             if err:
@@ -748,13 +811,37 @@ class H(BaseHTTPRequestHandler):
                 consent.withdraw(cid)
                 audit.log(sess["username"], sess["role"], "consent_withdrawn", "consent", cid, "ok")
                 return self._send(200, {"ok": True})
+            if u == "/api/worker/profile":
+                if os.environ.get("ASHA_PUBLIC_DEMO") == "1" and not auth.auth_required():
+                    # Allow fictional demo profile updates without overwriting with real personal identifiers
+                    pass
+                wp = db.save_worker_profile(b, sess.get("user_id"))
+                if not wp:
+                    return self._send(400, {"error": "worker name required"})
+                audit.log(sess["username"], sess["role"], "worker_profile_saved", "worker", wp["id"], "ok")
+                return self._send(200, {"profile": wp})
             if u == "/api/patients":
                 name = (b.get("name") or "").strip()
                 if not name:
                     return self._send(400, {"error": "patient name required"})
                 p = db.create_patient(name, b.get("village"), b.get("age"), b.get("phone"), b.get("pregnancy_month"))
+                if any(k in b for k in ("block", "district", "state", "landmark", "house_no", "address_notes")):
+                    db.update_patient(p["id"], b)
+                    p = db.get_patient_profile(p["id"])["patient"]
                 audit.log(sess["username"], sess["role"], "patient_created", "patient", p["id"], "ok")
                 return self._send(200, {"patient": p})
+            if u.startswith("/api/patients/") and u.endswith("/update"):
+                pid = int(u.split("/")[3])
+                prof = db.update_patient(pid, b)
+                if not prof:
+                    return self._send(404, {"error": "patient not found"})
+                audit.log(sess["username"], sess["role"], "patient_updated", "patient", pid, "ok")
+                return self._send(200, prof)
+            if u.startswith("/api/referrals/") and u.endswith("/confirm"):
+                rid = int(u.split("/")[3])
+                db.set_referral_status(rid, "confirmed")
+                audit.log(sess["username"], sess["role"], "referral_confirmed", "referral", rid, "ok")
+                return self._send(200, {"ok": True, "status": "confirmed"})
             if u == "/api/demo/reset":
                 if auth.auth_required() and sess["role"] != "admin":
                     return self._send(403, {"error": "admin role required to reset"})

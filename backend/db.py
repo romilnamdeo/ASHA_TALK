@@ -235,12 +235,34 @@ def _migrate(c):
             c.execute(f"ALTER TABLE tasks ADD COLUMN {col} {coldef}")
 
     existing_refs = {r["name"] for r in c.execute("PRAGMA table_info(referrals)")}
-    if "patient_id" not in existing_refs:
-        c.execute("ALTER TABLE referrals ADD COLUMN patient_id INTEGER")
+    for col, coldef in [
+        ("patient_id", "INTEGER"),
+        ("accuracy_m", "REAL"),
+        ("location_captured_at", "TEXT"),
+        ("location_source", "TEXT"),
+        ("patient_address", "TEXT"),
+        ("asha_worker_id", "TEXT"),
+        ("confirmed", "INTEGER DEFAULT 0"),
+    ]:
+        if col not in existing_refs:
+            c.execute(f"ALTER TABLE referrals ADD COLUMN {col} {coldef}")
 
     existing_patients = {r["name"] for r in c.execute("PRAGMA table_info(patients)")}
-    if "assigned_worker" not in existing_patients:
-        c.execute("ALTER TABLE patients ADD COLUMN assigned_worker TEXT")
+    for col, coldef in [
+        ("assigned_worker", "TEXT"),
+        ("block", "TEXT"),
+        ("district", "TEXT"),
+        ("state", "TEXT"),
+        ("landmark", "TEXT"),
+        ("house_no", "TEXT"),
+        ("address_notes", "TEXT"),
+    ]:
+        if col not in existing_patients:
+            c.execute(f"ALTER TABLE patients ADD COLUMN {col} {coldef}")
+
+    existing_workers = {r["name"] for r in c.execute("PRAGMA table_info(workers)")}
+    if "user_id" not in existing_workers:
+        c.execute("ALTER TABLE workers ADD COLUMN user_id INTEGER")
 
 
 def init():
@@ -385,6 +407,17 @@ def save_visit(
                 return existing["id"], (task["due_date"] if task else today.isoformat()), existing["patient_id"], True
 
         pid = _resolve_or_create_patient(c, rec["name"], village, rec.get("pregnancy_month"), patient_id=patient_id)
+        addr = rec.get("address") or {}
+        if any(addr.get(k) for k in ("village", "block", "district", "state", "landmark", "house_no", "address_notes")):
+            sets = []
+            vals = []
+            for k in ("village", "block", "district", "state", "landmark", "house_no", "address_notes"):
+                if addr.get(k):
+                    sets.append(f"{k}=?")
+                    vals.append(str(addr[k]).strip())
+            if sets:
+                vals.append(pid)
+                c.execute(f"UPDATE patients SET {', '.join(sets)} WHERE id=?", vals)
         symptoms = rec.get("symptoms") or []
         bp_not_taken = 1 if rec.get("bp_not_taken") else 0
         cur = c.execute(
@@ -447,13 +480,29 @@ def save_visit(
     return vid, due, pid, False
 
 
-def add_referral(visit_id, name, village, landmark, lat, lng, link, message, delivery, status="pending"):
+def add_referral(visit_id, name, village, landmark, lat, lng, link, message, delivery, status="pending",
+                 accuracy_m=None, location_captured_at=None, location_source=None,
+                 patient_address=None, asha_worker_id=None, confirmed=0):
     with _lock, conn() as c:
+        existing = c.execute(
+            "SELECT id FROM referrals WHERE visit_id=? AND status!='declined' ORDER BY id DESC LIMIT 1",
+            (visit_id,),
+        ).fetchone()
+        if existing:
+            return existing["id"]
         v = c.execute("SELECT patient_id FROM visits WHERE id=?", (visit_id,)).fetchone()
         pid = v["patient_id"] if v else None
         cur = c.execute(
-            "INSERT INTO referrals(visit_id, patient_id, name, village, landmark, lat, lng, maps_link, message, delivery, status, created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-            (visit_id, pid, name, village, landmark, lat, lng, link, message, delivery, status, _now()),
+            """INSERT INTO referrals(
+                visit_id, patient_id, name, village, landmark, lat, lng, maps_link,
+                message, delivery, status, accuracy_m, location_captured_at,
+                location_source, patient_address, asha_worker_id, confirmed, created_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                visit_id, pid, name, village, landmark, lat, lng, link,
+                message, delivery, status, accuracy_m, location_captured_at,
+                location_source, patient_address, asha_worker_id, int(confirmed or 0), _now(),
+            ),
         )
         rid = cur.lastrowid
         c.execute(
@@ -462,6 +511,67 @@ def add_referral(visit_id, name, village, landmark, lat, lng, link, message, del
         )
         _log_activity(c, "referral", rid, status, f"Referral {status} for {name}")
         return rid
+
+
+def update_patient(patient_id, data):
+    allowed = ("name", "village", "block", "district", "state", "landmark", "house_no", "address_notes", "age", "phone")
+    sets, vals = [], []
+    for k in allowed:
+        if k in data:
+            v = data[k]
+            sets.append(f"{k}=?")
+            vals.append(v.strip() if isinstance(v, str) else v)
+    if not sets:
+        return get_patient_profile(patient_id)
+    with _lock, conn() as c:
+        vals.append(patient_id)
+        c.execute(f"UPDATE patients SET {', '.join(sets)} WHERE id=?", vals)
+        if data.get("pregnancy_month") is not None:
+            c.execute(
+                "UPDATE pregnancy_records SET pregnancy_month=?, updated_at=? WHERE patient_id=? AND status='active'",
+                (data["pregnancy_month"], _now(), patient_id),
+            )
+    return get_patient_profile(patient_id)
+
+
+def get_worker_profile(user_id=None):
+    with conn() as c:
+        if user_id is not None and str(user_id).isdigit():
+            r = c.execute("SELECT * FROM workers WHERE user_id=? ORDER BY id DESC LIMIT 1", (int(user_id),)).fetchone()
+            if r:
+                return dict(r)
+        r = c.execute("SELECT * FROM workers ORDER BY id ASC LIMIT 1").fetchone()
+        return dict(r) if r else None
+
+
+def save_worker_profile(data, user_id=None):
+    name = (data.get("name") or "").strip()
+    if not name:
+        return None
+    wcode = (data.get("worker_code") or "").strip() or ("ASHA-" + uuid.uuid4().hex[:4].upper())
+    phone = (data.get("phone") or "").strip() or None
+    village = (data.get("village") or "").strip() or None
+    uid = int(user_id) if (user_id is not None and str(user_id).isdigit()) else None
+    with _lock, conn() as c:
+        existing = None
+        if uid is not None:
+            existing = c.execute("SELECT id FROM workers WHERE user_id=?", (uid,)).fetchone()
+        if not existing:
+            existing = c.execute("SELECT id FROM workers WHERE worker_code=?", (wcode,)).fetchone()
+        if existing:
+            c.execute(
+                "UPDATE workers SET name=?, worker_code=?, phone=?, village=? WHERE id=?",
+                (name, wcode, phone, village, existing["id"]),
+            )
+            wid = existing["id"]
+        else:
+            cur = c.execute(
+                "INSERT INTO workers(worker_code, name, phone, village, user_id, created_at) VALUES(?,?,?,?,?,?)",
+                (wcode, name, phone, village, uid, _now()),
+            )
+            wid = cur.lastrowid
+        r = c.execute("SELECT * FROM workers WHERE id=?", (wid,)).fetchone()
+        return dict(r) if r else None
 
 
 def record_referral_decision(visit_id, decision, reason=None, decided_by=None):

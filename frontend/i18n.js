@@ -1259,6 +1259,122 @@
     }
   });
 
+  var P0_KEYS = {
+    en: {
+      sync_btn: "🔄 Pending Sync: {n}",
+      gps_getting: "Getting Location...",
+      gps_captured: "GPS Location Captured Successfully",
+      gps_denied: "GPS permission denied — referral prepared without coordinates.",
+      gps_unavailable: "GPS unavailable — referral prepared using patient address.",
+      btn_confirm_ref: "✅ Confirm Referral",
+      btn_retry_gps: "📍 Retry GPS",
+      btn_remove_gps: "✖ Remove Location",
+      btn_open_asha_map: "🗺️ Open ASHA's Captured Location",
+      btn_copy_ref: "📋 Copy Preview",
+      lbl_block: "Block",
+      lbl_district: "District",
+      lbl_state: "State",
+      lbl_house_no: "House No.",
+      lbl_worker_id: "ASHA ID (optional)",
+      btn_save_worker: "💾 Save Worker Profile"
+    },
+    hi: {
+      sync_btn: "🔄 सिंक बाकी: {n}",
+      gps_getting: "लोकेशन ली जा रही है...",
+      gps_captured: "GPS लोकेशन सफलतापूर्वक कैप्चर हो गई",
+      gps_denied: "GPS अनुमति नहीं मिली — बिना लोकेशन के रेफरल तैयार किया गया।",
+      gps_unavailable: "GPS उपलब्ध नहीं — मरीज के पते के साथ रेफरल तैयार।",
+      btn_confirm_ref: "✅ रेफरल की पुष्टि करें",
+      btn_retry_gps: "📍 GPS फिर से लें",
+      btn_remove_gps: "✖ लोकेशन हटाएँ",
+      btn_open_asha_map: "🗺️ आशा की कैप्चर लोकेशन खोलें",
+      btn_copy_ref: "📋 प्रीव्यू कॉपी करें",
+      lbl_block: "ब्लॉक",
+      lbl_district: "जिला",
+      lbl_state: "राज्य",
+      lbl_house_no: "मकान नंबर",
+      lbl_worker_id: "आशा आईडी (वैकल्पिक)",
+      btn_save_worker: "💾 आशा प्रोफ़ाइल सहेजें"
+    },
+    hinglish: {
+      sync_btn: "🔄 Pending Sync: {n}",
+      gps_getting: "Location li ja rahi hai...",
+      gps_captured: "GPS Location Captured Successfully",
+      gps_denied: "GPS permission nahi mili — bina coordinates ke referral taiyar hai.",
+      gps_unavailable: "GPS available nahi — patient address ke saath referral taiyar hai.",
+      btn_confirm_ref: "✅ Confirm Referral",
+      btn_retry_gps: "📍 Retry GPS",
+      btn_remove_gps: "✖ Remove Location",
+      btn_open_asha_map: "🗺️ Open ASHA's Captured Location",
+      btn_copy_ref: "📋 Copy Preview",
+      lbl_block: "Block",
+      lbl_district: "District",
+      lbl_state: "State",
+      lbl_house_no: "House No.",
+      lbl_worker_id: "ASHA ID (optional)",
+      btn_save_worker: "💾 Save Worker Profile"
+    },
+    mr: {
+      sync_btn: "🔄 सिंक बाकी: {n}",
+      gps_getting: "लोकेशन घेत आहे...",
+      gps_captured: "GPS लोकेशन यशस्वीरित्या मिळाले",
+      gps_denied: "GPS परवानगी नाकारली — लोकेशनशिवाय रेफरल तयार केले.",
+      gps_unavailable: "GPS उपलब्ध नाही — रुग्णाच्या पत्त्यासह रेफरल तयार केले.",
+      btn_confirm_ref: "✅ रेफरल निश्चित करा",
+      btn_retry_gps: "📍 GPS पुन्हा घ्या",
+      btn_remove_gps: "✖ लोकेशन काढा",
+      btn_open_asha_map: "🗺️ आशाचे लोकेशन उघडा",
+      btn_copy_ref: "📋 प्रिव्ह्यू कॉपी करा",
+      lbl_block: "तालुका / ब्लॉक",
+      lbl_district: "जिल्हा",
+      lbl_state: "राज्य",
+      lbl_house_no: "घर क्रमांक",
+      lbl_worker_id: "आशा आयडी (ऐच्छिक)",
+      btn_save_worker: "💾 आशा प्रोफाइल जतन करा"
+    },
+    bn: {
+      sync_btn: "🔄 সিঙ্ক বাকি: {n}",
+      gps_getting: "লোকেশন নেওয়া হচ্ছে...",
+      gps_captured: "GPS লোকেশন সফলভাবে নেওয়া হয়েছে",
+      gps_denied: "GPS অনুমতি দেওয়া হয়নি — লোকেশন ছাড়াই রেফারেল তৈরি হয়েছে।",
+      gps_unavailable: "GPS পাওয়া যায়নি — রোগীর ঠিকানা সহ রেফারেল তৈরি হয়েছে।",
+      btn_confirm_ref: "✅ রেফারেল নিশ্চিত করুন",
+      btn_retry_gps: "📍 আবার GPS নিন",
+      btn_remove_gps: "✖ লোকেশন সরান",
+      btn_open_asha_map: "🗺️ আশার লোকেশন দেখুন",
+      btn_copy_ref: "📋 প্রিভিউ কপি করুন",
+      lbl_block: "ব্লক",
+      lbl_district: "জেলা",
+      lbl_state: "রাজ্য",
+      lbl_house_no: "বাড়ি নম্বর",
+      lbl_worker_id: "আশা আইডি (ঐচ্ছিক)",
+      btn_save_worker: "💾 আশা প্রোফাইল সংরক্ষণ"
+    },
+    gu: {
+      sync_btn: "🔄 સિંક બાકી: {n}",
+      gps_getting: "લોકેશન લેવામાં આવી રહ્યું છે...",
+      gps_captured: "GPS લોકેશન સફળતાપૂર્વક લેવામાં આવ્યું",
+      gps_denied: "GPS પરવાનગી નકારી — લોકેશન વગર રેફરલ તૈયાર છે.",
+      gps_unavailable: "GPS ઉપલબ્ધ નથી — દર્દીના સરનામા સાથે રેફરલ તૈયાર છે.",
+      btn_confirm_ref: "✅ રેફરલની પુષ્ટિ કરો",
+      btn_retry_gps: "📍 GPS ફરી લો",
+      btn_remove_gps: "✖ લોકેશન દૂર કરો",
+      btn_open_asha_map: "🗺️ આશાનું લોકેશન ખોલો",
+      btn_copy_ref: "📋 પ્રિવ્યૂ કોપી કરો",
+      lbl_block: "બ્લોક",
+      lbl_district: "જિલ્લો",
+      lbl_state: "રાજ્ય",
+      lbl_house_no: "ઘર નંબર",
+      lbl_worker_id: "આશા આઈડી (વૈકલ્પિક)",
+      btn_save_worker: "💾 આશા પ્રોફાઇલ સાચવો"
+    }
+  };
+  Object.keys(P0_KEYS).forEach(function (lk) {
+    if (DICT[lk]) {
+      Object.keys(P0_KEYS[lk]).forEach(function (k) { DICT[lk][k] = P0_KEYS[lk][k]; });
+    }
+  });
+
   function keyFor(val) {
     return LOCALE_TO_KEY[val] || "hi";
   }

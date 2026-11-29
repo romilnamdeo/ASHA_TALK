@@ -129,6 +129,28 @@
     return { level: "green", alerts: [] };
   }
 
+  function classifyConfirmation(text) {
+    var tClean = norm(text).toLowerCase().replace(/[।.,!?'"";:()\-]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!tClean) { return "unknown"; }
+    if (parseBP(text) || parseMonth(text) != null || parseSymptoms(text).present.length) {
+      return "correction";
+    }
+    var yesList = ["haan ji", "ji haan", "haan", "han", "haa", "yes", "yeah", "yep", "sahi hai", "sahi", "theek hai", "theek", "confirm", "confirmed", "ok", "okay", "correct", "bilkul", "हाँ जी", "हां जी", "हाँ", "हां", "ठीक है", "ठीक", "सही है", "सही", "बिल्कुल", "होय", "हो", "बरोबर", "হ্যাঁ", "ঠিক আছে", "હા", "બરાબર"];
+    var noList = ["nahi", "nahin", "no", "nope", "galat hai", "galat", "wrong", "नहीं", "नही", "गलत है", "गलत", "नाही", "चूक", "না", "ভুল", "નથી", "ના", "ખોટું"];
+    var hasP = function (arr) {
+      return arr.some(function (p) {
+        return (" " + tClean + " ").indexOf(" " + p + " ") >= 0;
+      });
+    };
+    var hasNo = hasP(noList);
+    var hasYes = hasP(yesList);
+    if (hasNo && !hasYes) { return "no"; }
+    if (hasYes && !hasNo) { return "yes"; }
+    if (hasNo) { return "no"; }
+    if (hasYes) { return "yes"; }
+    return "unknown";
+  }
+
   root.AshaLocalParser = {
     parse: function (text) {
       var bp = parseBP(text);
@@ -146,6 +168,7 @@
         uncertain_fields: syObj.unknown
       };
     },
-    checkRisk: checkRisk
+    checkRisk: checkRisk,
+    classifyConfirmation: classifyConfirmation
   };
 })(typeof window !== "undefined" ? window : global);
