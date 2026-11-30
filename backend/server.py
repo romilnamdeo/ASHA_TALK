@@ -415,6 +415,10 @@ def api_process(b):
             else ("pregnancy_month" if problem in ("pregnancy_month", "month_invalid") else ("symptoms" if problem == "symptoms" else "name"))
         )
         hi, en, hl, mr, bn, gu = QUESTIONS[problem]
+        if problem == "symptoms" and (rec.get("past_symptoms") or rec.get("negated_symptoms")):
+            hi = "क्या इसके अलावा मरीज को कोई और लक्षण या परेशानी है?"
+            en = "Is the patient experiencing any other symptoms?"
+            hl = "Kya iske alawa mareez ko koi aur lakshan ya takleef hai?"
         out["next_question"] = {"field": key, "hi": hi, "en": en, "hinglish": hl, "mr": mr, "bn": bn, "gu": gu}
     else:
         out["risk"] = check_risk(rec)

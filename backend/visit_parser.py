@@ -98,9 +98,9 @@ SYMPTOMS = {
 }
 NONE_SYMPTOM_PHRASES = (
     "no symptom", "no symptoms", "none", "nothing", "all normal", "sab theek", "sab thik",
-    "aaj nahi", "ab nahi", "aaj theek", "कोई लक्षण नहीं",
-    "koi lakshan nahi", "koi takleef nahi", "koi dikkat nahi", "koi pareshani nahi",
-    "koi samasya nahi", "normal", "कोई लक्षण नहीं", "कोई परेशानी नहीं", "कोई दिक्कत नहीं",
+    "कोई लक्षण नहीं",
+    "koi lakshan nahi", "koi aur lakshan nahi", "no other symptom", "no other symptoms", "koi takleef nahi", "koi dikkat nahi", "koi pareshani nahi",
+    "koi samasya nahi", "normal", "कोई लक्षण नहीं", "कोई और लक्षण नहीं", "कोई परेशानी नहीं", "कोई दिक्कत नहीं",
     "सब ठीक", "काही त्रास नाही", "सर्व ठीक", "कोणतीही लक्षणे नाहीत",
     "কোনো লক্ষণ নেই", "কোনো সমস্যা নেই", "সব ঠিক", "કોઈ લક્ષણ નથી", "કોઈ તકલીફ નથી", "બધું બરાબર",
 )
@@ -288,9 +288,9 @@ def detect_symptom_status(text, present=None, negated=None, unknown=None, answer
         return "unknown"
     if any(p in t for p in NONE_SYMPTOM_PHRASES):
         return "none_confirmed"
-    if negated:
-        return "none_confirmed"
     if answering_symptoms:
+        if negated:
+            return "none_confirmed"
         cls = classify_confirmation(text)
         if cls == "no":
             return "none_confirmed"

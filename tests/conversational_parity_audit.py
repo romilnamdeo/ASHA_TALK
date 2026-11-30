@@ -82,7 +82,8 @@ def run_online_offline_parity():
         ("Meena 5 mahine BP 120/80, sab theek hai", "none_confirmed"),
         ("Kamla 6 mahine BP 110/70", "not_asked"),
         ("Radha 4 mahine BP 120/80, not assessed", "unknown"),
-        ("Poonam 5 mahine BP 120/80, pichli baar sir dard tha, aaj nahi hai", "none_confirmed"),
+        ("Poonam 5 mahine BP 120/80, pichli baar sir dard tha, aaj nahi hai", "not_asked"),
+        ("Poonam 5 mahine BP 120/80, sir dard nahi hai", "not_asked"),
     ]
     js_path = os.path.join(ROOT, "frontend", "parser.js").replace("\\", "\\\\")
     node_script = (

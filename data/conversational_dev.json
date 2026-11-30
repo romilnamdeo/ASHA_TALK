@@ -20,9 +20,10 @@
     },
     {
       "id": "dev-3",
-      "description": "Temporal historical symptom vs current absence",
+      "description": "Temporal historical symptom vs current absence still asks about other symptoms",
       "turns": [
-        {"text": "Meena 5 mahine BP 120/80, pichli baar sir dard tha, aaj nahi hai.", "expect_complete": true, "expect_symptoms": [], "expect_status": "none_confirmed", "expect_risk": "green"}
+        {"text": "Meena 5 mahine BP 120/80, pichli baar sir dard tha, aaj nahi hai.", "expect_complete": false, "expect_next": "symptoms", "expect_symptoms": [], "expect_status": "not_asked"},
+        {"text": "Koi aur lakshan nahi hai.", "expect_complete": true, "expect_symptoms": [], "expect_status": "none_confirmed", "expect_risk": "green"}
       ]
     },
     {

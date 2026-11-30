@@ -35,10 +35,9 @@
   };
   var NONE_SYMPTOM_PHRASES = [
     "no symptom", "no symptoms", "none", "nothing", "normal", "all good", "all fine", "feeling fine",
-    "aaj nahi", "ab nahi", "aaj theek",
-    "koi lakshan nahi", "lakshan nahi", "koi pareshani nahi", "pareshani nahi", "koi takleef nahi", "takleef nahi",
-    "koi dikat nahi", "koi dikkat nahi", "sab theek", "sab thik", "theek hai", "thik hai", "bilkul theek", "bilkul thik", "kuch nahi", "nahi hai",
-    "कोई लक्षण नहीं", "लक्षण नहीं", "कोई परेशानी नहीं", "परेशानी नहीं", "कोई तकलीफ नहीं", "तकलीफ नहीं", "सब ठीक", "कुछ नहीं", "नहीं है", "सामान्य",
+    "koi lakshan nahi", "koi aur lakshan nahi", "no other symptom", "no other symptoms", "lakshan nahi", "koi pareshani nahi", "pareshani nahi", "koi takleef nahi", "takleef nahi",
+    "koi dikat nahi", "koi dikkat nahi", "sab theek", "sab thik", "theek hai", "thik hai", "bilkul theek", "bilkul thik", "kuch nahi",
+    "कोई लक्षण नहीं", "लक्षण नहीं", "कोई परेशानी नहीं", "परेशानी नहीं", "कोई तकलीफ नहीं", "तकलीफ नहीं", "सब ठीक", "कुछ नहीं", "सामान्य",
     "कोणतेही लक्षण नाही", "लक्षणे नाहीत", "काही त्रास नाही", "त्रास नाही", "सर्व ठीक", "काही नाही",
     "কোনো লক্ষণ নেই", "কোন লক্ষণ নেই", "লক্ষণ নেই", "কোনো সমস্যা নেই", "সব ঠিক", "কিছু নেই",
     "કોઈ લક્ષણ નથી", "લક્ષણ નથી", "કોઈ તકલીફ નથી", "બધું બરાબર", "કંઈ નથી"

@@ -2,7 +2,7 @@
 
 ## Latest Baseline
 - **Branch:** `main`
-- **Service Worker:** `asha-talk-shell-v12`
+- **Service Worker:** `asha-talk-shell-v13`
 - **Live URL:** `https://asha-talk.onrender.com`
 
 ## Completed Milestones
