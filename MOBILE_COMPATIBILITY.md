@@ -6,8 +6,8 @@
 
 ## 1. Supported Screen Sizes & Orientations
 Verified with **zero horizontal overflow** (`document.documentElement.scrollWidth <= viewportWidth`) across:
-- **Small phones:** `320×568` (iPhone SE 1st gen), `360×640` (budget Android)
-- **Standard smartphones:** `375×667`, `390×844`, `393×873`, `412×915`, `430×932`, `480×854`
+- **Ultra-narrow & Small phones:** `280×653`, `320×568`, `360×640`
+- **Standard smartphones:** `375×667`, `390×844`, `393×873`, `412×915`, `430×932`, `480×800`
 - **Landscape smartphone:** `667×375` (compact `78px` mic button & reduced bottom-nav height)
 - **Tablets & Desktops:** `640×960`, `768×1024`, `1024×768`, `1280×800`
 

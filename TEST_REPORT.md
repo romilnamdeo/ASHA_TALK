@@ -4,18 +4,18 @@
 
 **Last updated:** 2026-11-29  
 **Test environment:** Windows 11, Python 3.14.10, Node.js v24.19.0, Google Chrome 158.0.8127.89 (Headless & CDP)  
-**Latest Regression Run (2026-11-30, against live `backend/server.py` on port 8000):**
-- `node tests/mobile_compatibility_audit.js`: **37 / 37 PASS** (12 viewports `320x568`–`1280x800` + landscape `667x375`, `48px` touch targets, `inputmode`, 7-section bottom-nav, `popstate`, `visibilitychange`, `"Haan"` -> referral, 3G throttling, 6-language wrapping, manifest `scope="/"`)
+**Latest Regression Run (2026-11-30, `471 / 471 PASS`):**
+- `node tests/mobile_compatibility_audit.js`: **44 / 44 PASS** (13 viewports `280x653`–`1280x800` + landscape `667x375` with bounding-box overflow `bad=0`, `48px` touch targets, `inputmode`, 7-section bottom-nav, `popstate`, `visibilitychange`, `"Haan"` -> referral, 3G throttling, 6-language wrapping, Android `not-allowed` -> hidden Stop/Pause + visible Retry Mic + translated badge + Retry recovery)
 - `python tests/test_all.py`: **16 / 16 PASS**
 - `python tests/comprehensive_audit.py`: **155 / 155 PASS**
 - `node tests/frontend_flow.js 8000`: **11 / 11 PASS**
-- `node tests/browser_automation_audit.js`: **57 / 57 PASS** (Service Worker `asha-talk-shell-v8`, `/commands.js`, `/charts.js`, PWA, IndexedDB, offline sync, `375px` mobile)
-- `node tests/ui_features_audit.js`: **20 / 20 PASS** (Voice Visit state pills, symptom checkboxes, Hindi validation, tablet `800px`, patient filters/timeline/BP SVG chart, launcher checks, 0 console exceptions)
-- `node tests/multilingual_voice_audit.js`: **49 / 49 PASS** (English/Hindi/Hinglish/Bengali/Gujarati/Marathi UI translation, language persistence, unsaved draft preservation, clarification, spoken correction, referral workflow, `320px`/`375px`/`412px`/`768px` responsiveness)
-- `python tests/nextgen_features_audit.py`: **69 / 69 PASS** (NLU negation/past/unknown, partial BP, candidate names, `verify_evidence`, Bengali & Gujarati NLU/readback, Daily Briefing counts, 50-sentence benchmark `100% dev / 100% heldout`, 100-sentence unseen challenge `97.0% (97/100)`, CSV export, STT `501` fallback, consent, audit, PBKDF2/CSRF/RBAC/`401`/`403`/`429`, `ASHA_AUTO_SEED=1`, P0/P1/P2 `"Haan"` confirmation/address/worker profile/GPS validation/duplicate referral/`ASHA_PUBLIC_DEMO=1`)
-- `python tests/docker_verification_audit.py`: **45 / 45 PASS** (Docker build, container restart, `down` + `up -d` volume persistence, env vars, workflow, logs)
-- `python tests/test_restart_persistence.py`: **5 / 5 PASS** (native SQLite `backend/asha.db` persistence)
-- **GRAND TOTAL:** **464 / 464 PASS (0 FAIL)**
+- `node tests/browser_automation_audit.js`: **57 / 57 PASS** (Service Worker `asha-talk-shell-v10`, `/commands.js`, `/charts.js`, PWA, IndexedDB, offline sync, `375px` mobile)
+- `node tests/ui_features_audit.js`: **20 / 20 PASS**
+- `node tests/multilingual_voice_audit.js`: **49 / 49 PASS**
+- `python tests/nextgen_features_audit.py`: **69 / 69 PASS**
+- `python tests/docker_verification_audit.py`: **45 / 45 PASS**
+- `python tests/test_restart_persistence.py`: **5 / 5 PASS**
+- **GRAND TOTAL:** **471 / 471 PASS (0 FAIL)**
 - *Note: Physical Android microphone speech recognition (WER), incoming-call interruptions, and real hardware GPS require testing on a physical smartphone.*
 **Deployment Modes Tested:**
 1. **Docker Container Deployment** (`docker compose up --build` -> `http://localhost:8000`)

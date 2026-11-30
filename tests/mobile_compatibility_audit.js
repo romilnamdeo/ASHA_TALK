@@ -110,16 +110,25 @@ async function main() {
     // 1. All 12 screen sizes + portrait & landscape
     console.log('--- 1. Viewport Matrix (320px-1280px + Landscape) ---');
     const viewports = [
-      [320, 568, true], [360, 640, true], [375, 667, true], [390, 844, true],
-      [393, 873, true], [412, 915, true], [430, 932, true], [480, 854, true],
-      [640, 960, true], [768, 1024, false], [1024, 768, false], [1280, 800, false],
-      [667, 375, true] // Landscape phone
+      [280, 653, true], [320, 568, true], [360, 640, true], [375, 667, true],
+      [390, 844, true], [393, 873, true], [412, 915, true], [430, 932, true],
+      [480, 800, true], [640, 960, true], [768, 1024, false], [1024, 768, false],
+      [1280, 800, false], [667, 375, true] // Landscape phone
     ];
     for (const [w, h, mob] of viewports) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: mob });
-      await sleep(150);
-      const okOverflow = await cdp.evalJS(`document.documentElement.scrollWidth <= ${w}`);
-      ok(`Viewport ${w}x${h} (${mob ? 'mobile' : 'desktop'}) zero horizontal overflow`, okOverflow === true);
+      await sleep(120);
+      const ov = await cdp.evalJS(`(() => {
+        const vw = ${w};
+        let bad = 0;
+        for (const el of document.querySelectorAll('header *, main *:not(.tabs):not(.tabs *), #bottom-nav *')) {
+          if (el.offsetParent === null) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0 && (r.right > vw + 1.5 || r.left < -1.5)) bad++;
+        }
+        return { sw: document.documentElement.scrollWidth, bad };
+      })()`);
+      ok(`Viewport ${w}x${h} (${mob ? 'mobile' : 'desktop'}) zero overflow`, ov.sw <= w && ov.bad === 0, `sw=${ov.sw}, bad=${ov.bad}`);
     }
     await cdp.shot('mobile_landscape_667x375.png');
 
