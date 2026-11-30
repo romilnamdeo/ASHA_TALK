@@ -219,7 +219,8 @@
     var l = lang();
     store("asha_lang", l);
     if (typeof document !== "undefined" && document.documentElement) {
-      document.documentElement.lang = langKey() === "mr" ? "mr" : (langKey() === "en" ? "en" : "hi");
+      var lk = langKey();
+      document.documentElement.lang = lk === "hinglish" ? "hi" : lk;
     }
     if ($("s-lang") && $("s-lang").value !== l) { $("s-lang").value = l; }
     if ($("lang") && $("lang").value !== l) { $("lang").value = l; }
@@ -917,7 +918,9 @@
         hi: "क्या बदलना है? बोलें, जैसे बीपी 130 बाय 90, या नीचे जानकारी सुधारें दबाएँ।",
         en: "What needs to be changed? Say the correction, e.g. BP 130 by 90, or tap Correct Information.",
         hinglish: "Kya badalna hai? Bolein jaise BP 130 by 90, ya Correct Information dabayein.",
-        mr: "काय बदलायचे आहे? बोला, जसे बीपी 130 बाय 90, किंवा माहिती दुरुस्त करा दाबा."
+        mr: "काय बदलायचे आहे? बोला, जसे बीपी 130 बाय 90, किंवा माहिती दुरुस्त करा दाबा.",
+        bn: "কী পরিবর্তন করতে হবে? বলুন, যেমন বিপি 130 বাই 90, অথবা তথ্য সংশোধন করুন চাপুন।",
+        gu: "શું બદલવું છે? બોલો, જેમ કે બીપી 130 બાય 90, અથવા માહિતી સુધારો દબાવો."
       });
       setVoiceState("confirm", t("confirm_status"));
       showQuestion(q);
@@ -931,7 +934,9 @@
       hi: "समझ नहीं आया। हाँ या नहीं बोलें।",
       en: "Did not understand. Please say yes or no, or speak the correction.",
       hinglish: "Samajh nahi aaya. Haan ya nahi bolein.",
-      mr: "समजले नाही. हो किंवा नाही बोला."
+      mr: "समजले नाही. हो किंवा नाही बोला.",
+      bn: "বুঝতে পারিনি। হ্যাঁ বা না বলুন।",
+      gu: "સમજાયું નહીં. હા અથવા ના બોલો."
     }));
   }
 
@@ -1130,7 +1135,14 @@
       return '<div class="frow"><span>' + esc(r[0]) + "</span><b>" + esc(r[1] == null ? "—" : r[1]) + "</b></div>";
     }).join("");
     $("notes").textContent = (notes || []).indexOf("bp_changed") >= 0
-      ? pickLocalized({ hi: "बीपी दो बार बोला गया; आख़िरी मान लिया गया।", en: "BP was spoken twice; latest reading kept.", hinglish: "BP do baar bola gaya; aakhri reading li gayi.", mr: "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला." })
+      ? pickLocalized({
+          hi: "बीपी दो बार बोला गया; आख़िरी मान लिया गया।",
+          en: "BP was spoken twice; latest reading kept.",
+          hinglish: "BP do baar bola gaya; aakhri reading li gayi.",
+          mr: "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला.",
+          bn: "বিপি দুবার বলা হয়েছে; শেষের মান রাখা হয়েছে।",
+          gu: "બીપી બે વાર બોલાયું; છેલ્લું રીડિંગ રાખ્યું છે."
+        })
       : "";
     var evBox = $("evidence-details"), evList = $("evidence-list");
     if (evBox && evList) {
@@ -1901,6 +1913,7 @@
         var picked = [];
         document.querySelectorAll("#edit-symptoms input:checked").forEach(function (cb) { picked.push(cb.value); });
         S.draft.symptoms = picked;
+        S.draft.symptom_status = (picked.length || S.draft.other_symptoms) ? "reported" : "none_confirmed";
       }
       $("manual-edit").hidden = true;
       renderFields(S.draft, S.lastNotes);
@@ -1915,13 +1928,7 @@
     $("ref-no").onclick = skipReferral;
     if ($("ref-view-referrals")) { $("ref-view-referrals").onclick = function () { showSection("referrals"); }; }
     if ($("ref-next-visit")) {
-      $("ref-next-visit").onclick = function () {
-        S.mode = "idle";
-        $("refcard").hidden = true;
-        renderControls("ready");
-        setVoiceState("ready");
-        setStatus(t("ready_status"));
-      };
+      $("ref-next-visit").onclick = discardVisit;
     }
 
     $("dup-list").onclick = function (e) {

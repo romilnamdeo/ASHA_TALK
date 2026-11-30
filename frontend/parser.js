@@ -134,35 +134,33 @@
   }
 
   function parseSymptoms(text) {
-    var t = " " + norm(text).toLowerCase() + " ";
+    var t = " " + norm(text).toLowerCase().replace(/khoon ki kami|खून की कमी/g, "") + " ";
     var out = [], neg = [], unk = [], past = [];
     Object.keys(SYMPTOMS).forEach(function (code) {
       var kws = SYMPTOMS[code];
       for (var k = 0; k < kws.length; k++) {
         var idx = t.indexOf(kws[k]);
-        if (idx !== -1) {
-          var tail = t.slice(idx + kws[k].length, idx + kws[k].length + 28);
-          var head = t.slice(Math.max(0, idx - 22), idx);
+        while (idx !== -1) {
+          var tail = t.slice(idx + kws[k].length, idx + kws[k].length + 32).split(/[,.;।]/)[0];
+          var headParts = t.slice(Math.max(0, idx - 18), idx).split(/[,.;।]/);
+          var head = headParts[headParts.length - 1];
           if (UNKNOWN_WORDS.some(function (u) { return tail.indexOf(u) !== -1 || head.indexOf(u) !== -1; })) {
-            unk.push(code);
-            break;
-          }
-          var isNeg = NEG_WORDS.some(function (n) { return tail.indexOf(n) !== -1; });
-          var isPast = PAST_WORDS.some(function (p) { return head.indexOf(p) !== -1; }) &&
-            (isNeg || /(ab nahi|aaj nahi|अभी नहीं|आज नहीं|no longer|not now)/.test(t.slice(idx)) || (tail.indexOf("tha") !== -1 && tail.indexOf("abhi") === -1));
-          if (isPast) {
-            past.push(code);
-            break;
-          }
-          if (!isNeg) {
-            if (!(code === "headache" && out.indexOf("severe_headache") !== -1)) {
-              out.push(code);
-              break;
-            }
+            if (unk.indexOf(code) === -1) { unk.push(code); }
           } else {
-            neg.push(code);
-            break;
+            var isNeg = NEG_WORDS.some(function (n) { return tail.indexOf(n) !== -1; }) || /(?:^|\s)(?:no|koi|बिना|bina)$/.test(head.trim());
+            var isPast = PAST_WORDS.some(function (p) { return head.indexOf(p) !== -1; }) &&
+              (isNeg || /(ab nahi|aaj nahi|अभी नहीं|आज नहीं|no longer|not now)/.test(t.slice(idx)) || (tail.indexOf("tha") !== -1 && tail.indexOf("abhi") === -1));
+            if (isPast) {
+              if (past.indexOf(code) === -1) { past.push(code); }
+            } else if (!isNeg) {
+              if (!(code === "headache" && out.indexOf("severe_headache") !== -1)) {
+                if (out.indexOf(code) === -1) { out.push(code); }
+              }
+            } else {
+              if (neg.indexOf(code) === -1) { neg.push(code); }
+            }
           }
+          idx = t.indexOf(kws[k], idx + 1);
         }
       }
     });
