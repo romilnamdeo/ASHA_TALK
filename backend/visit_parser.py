@@ -25,15 +25,19 @@ _TENS_AND_UNITS = {
     "forty": 40, "fourty": 40, "chalis": 40, "chaalis": 40, "चालीस": 40, "चाळीस": 40, "চল্লিশ": 40, "ચાલીસ": 40,
     "fifty": 50, "pachas": 50, "पचास": 50, "पन्नास": 50, "pannas": 50, "পঞ্চাশ": 50, "પચાસ": 50,
     "sixty": 60, "saath": 60, "साठ": 60, "ষাট": 60, "સાઠ": 60,
+    "painsath": 65, "पैंसठ": 65,
     "seventy": 70, "sattar": 70, "सत्तर": 70, "সত্তর": 70, "સિત્તેર": 70,
+    "pachhattar": 75, "पचहत्तर": 75,
     "eighty": 80, "assi": 80, "अस्सी": 80, "ऐंशी": 80, "আশি": 80, "એંસી": 80,
+    "pachasi": 85, "पचासी": 85,
     "ninety": 90, "nabbe": 90, "नब्बे": 90, "नव्वद": 90, "navvad": 90, "নব্বই": 90, "નેવું": 90,
+    "pachanve": 95, "पचानवे": 95,
     "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3,
     "four": 4, "char": 4, "five": 5, "panch": 5, "six": 6, "chhe": 6,
     "seven": 7, "saat": 7, "eight": 8, "aath": 8, "nine": 9, "nau": 9,
     "one ten": 110, "one twenty": 120, "one thirty": 130, "one forty": 140,
     "one fifty": 150, "one sixty": 160, "one seventy": 170, "one eighty": 180,
-    "one ninety": 190, "two hundred": 200,
+    "one ninety": 190, "two hundred": 200, "do sau": 200, "दो सौ": 200, "sawa sau": 125, "सवा सौ": 125,
     "one hundred": 100, "hundred": 100, "sau": 100, "ek sau": 100, "एक सौ": 100,
     "shambhar": 100, "शंभर": 100, "একশো": 100, "એક સો": 100, "સો": 100,
 }
@@ -122,15 +126,21 @@ def _words_to_bp_digits(text):
     """Convert common spoken English/Hindi/Marathi/Bengali/Gujarati BP phrases into digits."""
     t = _norm(text).lower()
     hundreds_map = [
-        (r"(?:dedh\s+sau|डेढ़\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)", "150"),
+        (r"(?:dedh\s+sau|डेढ़\s+सौ|डेड\s+सौ|देढ\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)", "150"),
+        (r"(?:sawa\s+sau|सवा\s+सौ)", "125"),
+        (r"(?:do\s+sau|दो\s+सौ|two\s+hundred)", "200"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachpan|पचपन)", "155"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)", "150"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(paintalis|पैंतालीस)", "145"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)", "140"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(paintees|पैंतीस)", "135"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(tees|तीस|তিরিশ|ત્રીસ|thirty)", "130"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachchees|पच्चीस)", "125"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(bees|बीस|वीस|কুড়ি|વીસ|twenty)", "120"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(das|दस|दहा|দশ|દસ|ten)", "110"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(saath|साठ|ষাট|સાઠ|sixty)", "160"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(sattar|सत्तर|সত্তর|સિત્તેર|seventy)", "170"),
-        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(assi|अस्सी|আশি|એંસી|eighty)", "180"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(assi|अस्सी|ऐंशी|আশি|એંસી|eighty)", "180"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)", "190"),
         (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)", "100"),
     ]
@@ -146,7 +156,7 @@ def parse_bp(text):
     """Return (all readings, last reading). A reading is (sys, dia)."""
     t = _words_to_bp_digits(text)
     readings = []
-    pat = r"(\d{2,3})\s*(?:/|\bby\b|\bbata\b|बाय|बै|बटा|भागिले|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})"
+    pat = r"(\d{2,3})\s*(?:/|\bby\b|\bbata\b|\bbate\b|\bbai\b|बाय|बै|बटा|बता|बटे|बट्टे|बाई|भागिले|ভাগ|বাই|ઓવર|બાય|બટા|ભાગ્યા|\bupon\b|\bover\b|[x×\-])\s*(\d{2,3})"
     for m in re.finditer(pat, t):
         after = t[m.end(): m.end() + 14]
         if re.match(r"\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી)", after):
@@ -155,6 +165,14 @@ def parse_bp(text):
     if not readings:
         for m in re.finditer(r"(?:bp|बीपी|বিপি|બીપી)\D{0,12}?(\d{2,3})\s+(\d{2,3})", t):
             readings.append((int(m.group(1)), int(m.group(2))))
+    if not readings:
+        # Fallback for plausible BP pair separated by space/comma/and (e.g. '150 100', '150, 100', '150 और 100')
+        for m in re.finditer(r"(\d{2,3})\s*(?:,|\s+|\s+(?:aur|and|और|आणि|এবং|અને)\s+)\s*(\d{2,3})", t):
+            s, d = int(m.group(1)), int(m.group(2))
+            if 70 <= s <= 260 and 40 <= d <= 160 and d < s:
+                after = t[m.end(): m.end() + 18]
+                if not re.match(r"\s*(?:nahi|nahin|no\b|नहीं|नही|नाही|না|નથી|" + MONTH_WORDS + ")", after):
+                    readings.append((s, d))
     return readings, (readings[-1] if readings else None)
 
 

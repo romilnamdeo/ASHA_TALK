@@ -119,6 +119,12 @@ def run_six_lang_spoken_normalization():
         ("बीपी 150 भागिले 100, माथं दुखतंय", 150, 100, ["headache"]),
         ("বিপি ১৫০ বাই ১০০, মাথা ধরেছে", 150, 100, ["headache"]),
         ("બીપી ૧૫૦ બાય ૧૦૦, પગ પર સોજો", 150, 100, ["swelling"]),
+        ("डेढ़ सौ बटा अस्सी, सिर दर्द", 150, 80, ["headache"]),
+        ("150 बटे 100, सूजन है", 150, 100, ["swelling"]),
+        ("150 बाई 100, बुखार है", 150, 100, ["fever"]),
+        ("एक सौ पच्चीस बटा पचासी, सिर दर्द", 125, 85, ["headache"]),
+        ("BP 150 100, swelling", 150, 100, ["swelling"]),
+        ("150 और 100, बुखार", 150, 100, ["fever"]),
     ]
     js_path = os.path.join(ROOT, "frontend", "parser.js").replace("\\", "\\\\")
     all_cases = [("dev", c) for c in dev_cases] + [("heldout", c) for c in heldout_cases]

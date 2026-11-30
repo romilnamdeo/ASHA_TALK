@@ -428,6 +428,11 @@
     var finish = function () {
       if (!done) {
         done = true;
+        try {
+          if (window.speechSynthesis && speechSynthesis.speaking) {
+            speechSynthesis.cancel();
+          }
+        } catch (ex) {}
         S.speaking = false;
         updateMicDiagUI();
         if (then) { setTimeout(then, 350); }
@@ -436,7 +441,7 @@
     var ttsOn = !$("s-tts-enabled") || $("s-tts-enabled").checked;
     try {
       if (!ttsOn || !window.speechSynthesis || !text) { return finish(); }
-      if (S.listening) { stopListening(); }
+      if (S.listening) { abortListening(); }
       S.speaking = true;
       updateMicDiagUI();
       speechSynthesis.cancel();

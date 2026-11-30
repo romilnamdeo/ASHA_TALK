@@ -65,16 +65,32 @@
   function wordsToBpDigits(text) {
     var t = norm(text).toLowerCase();
     var map = [
-      [/(?:dedh\s+sau|डेढ़\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)/g, "150"],
+      [/(?:dedh\s+sau|डेढ़\s+सौ|डेड\s+सौ|देढ\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)/g, "150"],
+      [/(?:sawa\s+sau|सवा\s+सौ)/g, "125"],
+      [/(?:do\s+sau|दो\s+सौ|two\s+hundred)/g, "200"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:pachpan|पचपन)/g, "155"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)/g, "150"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:paintalis|पैंतालीस)/g, "145"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)/g, "140"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:paintees|पैंतीस)/g, "135"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:tees|तीस|তিরিশ|ત્રીસ|thirty)/g, "130"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:pachchees|पच्चीस)/g, "125"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:bees|बीस|वीस|কুড়ি|વીસ|twenty)/g, "120"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:das|दस|दहा|দশ|દસ|ten)/g, "110"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:saath|साठ|ষাট|સાઠ|sixty)/g, "160"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:sattar|सत्तर|সত্তর|સિત્તેર|seventy)/g, "170"],
-      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:assi|अस्सी|আশি|એંસી|eighty)/g, "180"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:assi|अस्सी|ऐंशी|আশি|એંસી|eighty)/g, "180"],
       [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)/g, "190"],
-      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)/g, "100"]
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)/g, "100"],
+      [/(?:one\s+ninety)/g, "190"], [/(?:one\s+eighty)/g, "180"], [/(?:one\s+seventy)/g, "170"],
+      [/(?:one\s+sixty)/g, "160"], [/(?:one\s+fifty)/g, "150"], [/(?:one\s+forty)/g, "140"],
+      [/(?:one\s+thirty)/g, "130"], [/(?:one\s+twenty)/g, "120"], [/(?:one\s+ten)/g, "110"],
+      [/(?:pachanve|पचानवे|ninety)/g, "95"], [/(?:nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું)/g, "90"],
+      [/(?:pachasi|पचासी)/g, "85"], [/(?:assi|अस्सी|ऐंशी|আশি|એંસી|eighty)/g, "80"],
+      [/(?:pachhattar|पचहत्तर)/g, "75"], [/(?:sattar|सत्तर|সত্তর|સિત્તેર|seventy)/g, "70"],
+      [/(?:painsath|पैंसठ)/g, "65"], [/(?:saath|साठ|ষাট|સાઠ|sixty)/g, "60"],
+      [/(?:pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)/g, "50"],
+      [/(?:chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)/g, "40"]
     ];
     map.forEach(function (pair) { t = t.replace(pair[0], pair[1]); });
     return t;
@@ -83,11 +99,23 @@
   function parseBP(text) {
     var t = wordsToBpDigits(text);
     var readings = [], m;
-    var re = /(\d{2,3})\s*(?:\/|\bby\b|\bbata\b|बाय|बै|बटा|भागिले|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})/g;
+    var re = /(\d{2,3})\s*(?:\/|\bby\b|\bbata\b|\bbate\b|\bbai\b|बाय|बै|बटा|बता|बटे|बट्टे|बाई|भागिले|ভাগ|বাই|ઓવર|બાય|બટા|ભાગ્યા|\bupon\b|\bover\b|[x×\-])\s*(\d{2,3})/g;
     while ((m = re.exec(t)) !== null) {
       var after = t.slice(m.index + m[0].length, m.index + m[0].length + 12);
       if (/^\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી)/.test(after)) { continue; }
       readings.push([parseInt(m[1], 10), parseInt(m[2], 10)]);
+    }
+    if (!readings.length) {
+      var re2 = /(\d{2,3})\s*(?:,|\s+|\s+(?:aur|and|और|आणि|এবং|અને)\s+)\s*(\d{2,3})/g;
+      while ((m = re2.exec(t)) !== null) {
+        var s = parseInt(m[1], 10), d = parseInt(m[2], 10);
+        if (s >= 70 && s <= 260 && d >= 40 && d <= 160 && d < s) {
+          var after2 = t.slice(m.index + m[0].length, m.index + m[0].length + 18);
+          if (!/^\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી|mahine|mahina|month|months|महीने|महीना|महिने|महिन्यांची|महिन्याची|মাস|মাসের|মাসে|મહિના|મહિનો|મહિને)/.test(after2)) {
+            readings.push([s, d]);
+          }
+        }
+      }
     }
     return readings.length ? readings[readings.length - 1] : null;
   }
