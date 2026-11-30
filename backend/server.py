@@ -5,6 +5,7 @@ import json
 import mimetypes
 import os
 import re
+import secrets
 import sys
 import tempfile
 import time
@@ -18,6 +19,7 @@ import auth
 import consent
 import db
 import llm
+import notifications
 import referral
 import speech_provider
 import visit_parser as vp
@@ -636,6 +638,20 @@ class H(BaseHTTPRequestHandler):
                 tok = ah[7:].strip()
         return auth.get_session(tok), tok
 
+    def _cookie_flags(self, max_age=None):
+        flags = "Path=/; HttpOnly; SameSite=Lax"
+        if max_age is not None:
+            flags += f"; Max-Age={int(max_age)}"
+        if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https":
+            flags += "; Secure"
+        return flags
+
+    def _notif_scope(self, sess=None):
+        if sess and isinstance(sess.get("user_id"), int):
+            return {"user_id": sess["user_id"], "demo_session_id": None}
+        cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
+        return {"user_id": None, "demo_session_id": cookies.get("asha_demo") or "shared-demo"}
+
     def _require_auth(self, roles=None, check_csrf=False, always_protect=False):
         sess, _ = self._session()
         if not auth.auth_required() and not always_protect:
@@ -680,12 +696,41 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, speech_provider.status())
         if u.path == "/api/auth/status":
             sess, _ = self._session()
+            cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
+            demo_sid = cookies.get("asha_demo")
             return self._send(200, {
                 "auth_required": auth.auth_required(),
                 "authenticated": bool(sess),
+                "demo_active": bool(demo_sid) and not bool(sess),
+                "demo_session_id": demo_sid if not sess else None,
                 "user": {"username": sess["username"], "role": sess["role"], "display_name": sess["display_name"]} if sess else None,
                 "csrf_token": sess["csrf_token"] if sess else None,
             })
+        if u.path == "/api/notifications":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            qs = parse_qs(u.query)
+            flt = qs.get("filter", ["all"])[0]
+            try:
+                lim = max(1, min(100, int(qs.get("limit", ["50"])[0])))
+                off = max(0, int(qs.get("offset", ["0"])[0]))
+            except ValueError:
+                lim, off = 50, 0
+            sc = self._notif_scope(sess)
+            return self._send(200, notifications.list_notifications(user_id=sc["user_id"], demo_session_id=sc["demo_session_id"], filter_by=flt, limit=lim, offset=off))
+        if u.path == "/api/notifications/unread-count":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            sc = self._notif_scope(sess)
+            return self._send(200, {"unread_count": notifications.unread_count(user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])})
+        if u.path == "/api/notification-preferences":
+            sess, err = self._require_auth()
+            if err:
+                return self._send(*err)
+            sc = self._notif_scope(sess)
+            return self._send(200, {"preferences": notifications.get_preferences(user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])})
         if u.path == "/api/briefing":
             sess, err = self._require_auth()
             if err:
@@ -807,7 +852,7 @@ class H(BaseHTTPRequestHandler):
             fails = [t for t in _LOGIN_FAILS.get((ip, uname), []) if now_ts - t < 60]
             if len(fails) >= 5:
                 return self._send(429, {"error": "too many failed login attempts, retry in 60s"})
-            res = auth.login(b.get("username"), b.get("password"))
+            res = auth.login(b.get("username"), b.get("password"), remember_me=bool(b.get("remember_me")))
             if not res:
                 fails.append(now_ts)
                 _LOGIN_FAILS[(ip, uname)] = fails
@@ -815,17 +860,53 @@ class H(BaseHTTPRequestHandler):
                 return self._send(401, {"error": "invalid credentials"})
             _LOGIN_FAILS.pop((ip, uname), None)
             audit.log(res["user"]["username"], res["user"]["role"], "login", "session", res["user"]["id"], "ok")
+            max_age = res["ttl_seconds"] if b.get("remember_me") else None
             return self._send(
                 200,
-                {"ok": True, "user": res["user"], "csrf_token": res["csrf_token"]},
-                extra_headers=[("Set-Cookie", f"asha_session={res['token']}; Path=/; HttpOnly; SameSite=Lax")],
+                {"ok": True, "user": res["user"], "csrf_token": res["csrf_token"], "expires_at": res["expires_at"]},
+                extra_headers=[("Set-Cookie", f"asha_session={res['token']}; {self._cookie_flags(max_age)}")],
+            )
+        if u == "/api/auth/demo":
+            if auth.auth_required():
+                return self._send(403, {"error": "demo mode disabled when authentication is required"})
+            demo_sid = "demo-" + secrets.token_urlsafe(12)
+            notifications.create_notification(
+                notification_type="system",
+                priority="low",
+                title_key="notif_demo_welcome_title",
+                message_key="notif_demo_welcome_body",
+                title_fallback="Synthetic Demo Session Active",
+                body_fallback="Using fictional maternal records. Reminders and alerts are demonstration-only.",
+                deduplication_key=f"demo_welcome_{demo_sid}",
+                demo_session_id=demo_sid,
+            )
+            return self._send(
+                200,
+                {"ok": True, "demo_active": True, "demo_session_id": demo_sid},
+                extra_headers=[("Set-Cookie", f"asha_demo={demo_sid}; {self._cookie_flags()}")],
+            )
+        if u == "/api/auth/demo/exit":
+            return self._send(
+                200,
+                {"ok": True},
+                extra_headers=[("Set-Cookie", f"asha_demo=; {self._cookie_flags(0)}")],
             )
         if u == "/api/auth/logout":
             sess, tok = self._session()
             if sess:
                 audit.log(sess["username"], sess["role"], "logout", "session", sess["user_id"], "ok")
             auth.logout(tok)
-            return self._send(200, {"ok": True}, extra_headers=[("Set-Cookie", "asha_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax")])
+            return self._send(200, {"ok": True}, extra_headers=[("Set-Cookie", f"asha_session=; {self._cookie_flags(0)}")])
+        if u == "/api/auth/change-password":
+            sess, err = self._require_auth(check_csrf=True, always_protect=True)
+            if err:
+                return self._send(*err)
+            _, tok = self._session()
+            ok_pw, msg_pw = auth.change_password(sess["user_id"], b.get("current_password"), b.get("new_password"), keep_token=tok)
+            if not ok_pw:
+                return self._send(400, {"error": msg_pw})
+            audit.log(sess["username"], sess["role"], "password_change", "user", sess["user_id"], "ok")
+            return self._send(200, {"ok": True})
 
         sess, err = self._require_auth(check_csrf=True)
         if err:
@@ -852,11 +933,44 @@ class H(BaseHTTPRequestHandler):
                         corrections=b.get("corrections", 0),
                         language=b.get("language"),
                     )
+                    rlevel = (res.get("risk") or {}).get("level")
+                    if rlevel in ("red", "yellow") and not res.get("duplicate_sync"):
+                        sc = self._notif_scope(sess)
+                        pname = (b.get("record") or {}).get("name") or "Patient"
+                        notifications.create_notification(
+                            notification_type="risk_alert",
+                            priority="high" if rlevel == "red" else "normal",
+                            title_key="notif_risk_title",
+                            message_key="notif_risk_body",
+                            params={"name": pname, "level": rlevel.upper()},
+                            title_fallback=f"{rlevel.upper()} warning sign recorded",
+                            body_fallback=f"Review visit for {pname}",
+                            related_entity_type="patient",
+                            related_entity_id=res.get("patient_id"),
+                            deduplication_key=f"visit_risk_{res.get('visit_id')}",
+                            user_id=sc["user_id"],
+                            demo_session_id=sc["demo_session_id"],
+                        )
                 return self._send(code, res)
             if u == "/api/referrals":
                 code, res = api_referral(b)
                 if code == 200:
                     audit.log(sess["username"], sess["role"], "referral_prepared", "referral", res.get("referral_id"), res.get("status", "pending"))
+                    sc = self._notif_scope(sess)
+                    notifications.create_notification(
+                        notification_type="referral",
+                        priority="high",
+                        title_key="notif_ref_prep_title",
+                        message_key="notif_ref_prep_body",
+                        params={"status": res.get("status", "pending")},
+                        title_fallback="Referral preview prepared",
+                        body_fallback="Awaiting worker confirmation",
+                        related_entity_type="referral",
+                        related_entity_id=res.get("referral_id"),
+                        deduplication_key=f"ref_prep_{res.get('referral_id')}",
+                        user_id=sc["user_id"],
+                        demo_session_id=sc["demo_session_id"],
+                    )
                 return self._send(code, res)
             if u == "/api/referrals/decline":
                 code, res = api_referral_decline(b)
@@ -940,8 +1054,25 @@ class H(BaseHTTPRequestHandler):
             if u.startswith("/api/tasks/") and u.endswith("/done"):
                 tid = int(u.split("/")[3])
                 db.set_task_status(tid, "done")
+                sc = self._notif_scope(sess)
+                notifications.resolve_task_notifications(tid, user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])
                 audit.log(sess["username"], sess["role"], "task_done", "task", tid, "ok")
                 return self._send(200, {"ok": True})
+            if u == "/api/notifications/read-all":
+                sc = self._notif_scope(sess)
+                notifications.mark_all_read(user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])
+                return self._send(200, {"ok": True})
+            if u.startswith("/api/notifications/") and (u.endswith("/read") or u.endswith("/unread") or u.endswith("/archive")):
+                nid = int(u.split("/")[3])
+                act = u.split("/")[4]
+                sc = self._notif_scope(sess)
+                if not notifications.set_state(nid, act, user_id=sc["user_id"], demo_session_id=sc["demo_session_id"]):
+                    return self._send(404, {"error": "notification not found"})
+                return self._send(200, {"ok": True})
+            if u == "/api/notification-preferences":
+                sc = self._notif_scope(sess)
+                prefs = notifications.save_preferences(b, user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])
+                return self._send(200, {"preferences": prefs})
             if u.startswith("/api/tasks/") and u.endswith("/reschedule"):
                 due = b.get("due_date")
                 if not due:

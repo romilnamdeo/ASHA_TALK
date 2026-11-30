@@ -106,6 +106,8 @@ async function main() {
     await cdp.evalJS(`fetch('/api/demo/seed', {method:'POST', body:'{}'}).catch(()=>{})`);
     await cdp.send('Page.navigate', { url: BASE_URL });
     await sleep(1500);
+    await cdp.evalJS("(() => { const b = document.getElementById('btn-explore-demo'); if (b && !document.getElementById('login-view')?.hidden) b.click(); })()");
+    await sleep(500);
 
     // 1. All 12 screen sizes + portrait & landscape
     console.log('--- 1. Viewport Matrix (320px-1280px + Landscape) ---');

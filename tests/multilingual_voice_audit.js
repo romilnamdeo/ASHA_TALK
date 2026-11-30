@@ -86,6 +86,8 @@ async function main() {
     await cdp.send('Network.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await sleep(1200);
+    await cdp.evalJS("(() => { const b = document.getElementById('btn-explore-demo'); if (b && !document.getElementById('login-view')?.hidden) b.click(); })()");
+    await sleep(500);
     await cdp.evalJS("fetch('/api/demo/seed', {method:'POST', body:'{}'}).then(r=>r.json())");
 
     // 1. COMPLETE MULTILINGUAL INTERFACE TRANSLATION

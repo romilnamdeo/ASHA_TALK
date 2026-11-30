@@ -1090,6 +1090,7 @@
         if ($("saved-actions")) { $("saved-actions").hidden = false; }
         if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(null); }
         refreshDash();
+        refreshNotifications();
 
         if (d.referral_suggested) {
           S.mode = "referral";
@@ -1259,6 +1260,7 @@
         if ($("ref-controls")) { $("ref-controls").hidden = false; }
         finish();
         refreshDash();
+        refreshNotifications();
       },
       function () {
         S.referring = false;
@@ -1565,6 +1567,7 @@
       chain.then(function () {
         renderNet();
         refreshDash();
+        refreshNotifications();
         setStatus("Synced ✅");
       });
     });
@@ -1900,6 +1903,7 @@
           if (r.ok) {
             $("refstatus").textContent = "Referral confirmed ✅ (" + (r.data.status || "confirmed") + ")";
             refreshDash();
+        refreshNotifications();
           }
         }, function () {});
       };
@@ -2041,7 +2045,317 @@
         }, function () {});
       };
     }
+    setupAuthAndNotifications();
     setupMobileLifecycle();
+  }
+
+  function showToast(msg, kind) {
+    var reg = $("toast-region");
+    if (!reg || !msg) { return; }
+    var el = document.createElement("div");
+    el.className = "toast " + (kind || "");
+    el.innerHTML = "<span>" + esc(msg) + '</span><button type="button" class="btn btn-sm btn-outline" aria-label="Dismiss">✖</button>';
+    var btn = el.querySelector("button");
+    if (btn) { btn.onclick = function () { if (el.parentNode) { el.parentNode.removeChild(el); } }; }
+    reg.appendChild(el);
+    if (kind !== "err") {
+      setTimeout(function () { if (el.parentNode) { el.parentNode.removeChild(el); } }, 4000);
+    }
+  }
+
+  function updateAccountHeader(d) {
+    var user = d && d.user;
+    if (user && d.csrf_token) { S.csrfToken = d.csrf_token; }
+    var name = user ? (user.display_name || user.username) : "Demo Session";
+    var role = user ? user.role.toUpperCase() : "Synthetic Demo";
+    if ($("account-avatar")) { $("account-avatar").textContent = (name[0] || "D").toUpperCase(); }
+    if ($("acct-name")) { $("acct-name").textContent = name; }
+    if ($("acct-role")) { $("acct-role").textContent = role; }
+    if ($("acct-pw-item")) { $("acct-pw-item").hidden = !user; }
+    if ($("account-security-card")) { $("account-security-card").hidden = !user; }
+  }
+
+  function showLoginView() {
+    if ($("login-view")) { $("login-view").hidden = false; }
+    if ($("app-shell")) { $("app-shell").hidden = true; }
+    if ($("bottom-nav")) { $("bottom-nav").hidden = true; }
+    if ($("notif-drawer")) { $("notif-drawer").hidden = true; }
+    if ($("account-dropdown")) { $("account-dropdown").hidden = true; }
+  }
+
+  function enterApp(authData) {
+    updateAccountHeader(authData);
+    if ($("login-view")) { $("login-view").hidden = true; }
+    if ($("app-shell")) { $("app-shell").hidden = false; }
+    if ($("bottom-nav")) { $("bottom-nav").hidden = false; }
+    refreshNotifications();
+    loadNotifPrefs();
+  }
+
+  var NOTIF_FILTER = "all";
+  function formatNotifText(n) {
+    var p = n.params || {};
+    var k = n.title_key || "";
+    if (k === "notif_overdue_title") { return { title: "⏰ Overdue Follow-up", body: (p.name || "Patient") + " (" + (p.due_date || "") + ")" }; }
+    if (k === "notif_due_today_title") { return { title: "📅 Follow-up Due Today", body: (p.name || "Patient") + " (" + (p.due_date || "") + ")" }; }
+    if (k === "notif_risk_title") { return { title: "🚨 " + (p.level || "ALERT") + " Warning Sign", body: "Review visit for " + (p.name || "Patient") }; }
+    if (k === "notif_ref_prep_title") { return { title: "🏥 Referral Prepared", body: "Status: " + (p.status || "pending") }; }
+    return { title: n.title_fallback || "Notification", body: n.body_fallback || "" };
+  }
+
+  function refreshNotifications() {
+    if (!$("notif-list")) { return; }
+    api("/api/notifications?filter=" + encodeURIComponent(NOTIF_FILTER)).then(function (r) {
+      if (!r.ok || !r.data) { return; }
+      var items = r.data.notifications || [];
+      var unread = r.data.unread_count || 0;
+      if ($("notif-badge")) {
+        $("notif-badge").hidden = unread === 0;
+        $("notif-badge").textContent = unread > 99 ? "99+" : String(unread);
+      }
+      if ($("notif-empty")) { $("notif-empty").hidden = items.length > 0; }
+      $("notif-list").innerHTML = items.map(function (n) {
+        var txt = formatNotifText(n);
+        var cls = "notif-item" + (n.read_at ? "" : " unread") + (n.priority === "high" ? " high" : "");
+        return '<div class="' + cls + '">' +
+          '<div class="notif-item-top"><strong>' + esc(txt.title) + '</strong><span class="muted small-note">' + esc((n.created_at || "").slice(0, 16).replace("T", " ")) + '</span></div>' +
+          '<div class="small-note">' + esc(txt.body) + '</div>' +
+          '<div class="notif-item-actions">' +
+            (n.related_entity_type === "patient" && n.related_entity_id ? '<button class="btn btn-sm btn-outline" data-n-open-pid="' + n.related_entity_id + '">Open</button>' : '') +
+            '<button class="btn btn-sm btn-outline" data-n-act="' + (n.read_at ? "unread" : "read") + '" data-n-id="' + n.id + '">' + (n.read_at ? "Mark Unread" : "Mark Read") + '</button>' +
+            '<button class="btn btn-sm btn-outline" data-n-act="archive" data-n-id="' + n.id + '">Archive</button>' +
+          '</div></div>';
+      }).join("");
+    }, function () {});
+  }
+
+  function loadNotifPrefs() {
+    api("/api/notification-preferences").then(function (r) {
+      if (!r.ok || !r.data || !r.data.preferences) { return; }
+      var p = r.data.preferences;
+      if ($("pref-followup")) { $("pref-followup").checked = !!p.followup_reminders; }
+      if ($("pref-referral")) { $("pref-referral").checked = !!p.referral_updates; }
+      if ($("pref-doc")) { $("pref-doc").checked = !!p.doc_reminders; }
+      if ($("pref-sync")) { $("pref-sync").checked = !!p.sync_updates; }
+      if ($("pref-system")) { $("pref-system").checked = !!p.system_updates; }
+      if ($("pref-device")) { $("pref-device").checked = !!p.device_notifications; }
+      if ($("pref-sound")) { $("pref-sound").checked = !!p.sound_enabled; }
+      updateDeviceNotifStatus();
+    }, function () {});
+  }
+
+  function updateDeviceNotifStatus() {
+    var st = $("device-notif-status");
+    if (!st) { return; }
+    if (typeof Notification === "undefined") {
+      st.textContent = "Browser notifications are not supported on this device. In-app notifications remain active.";
+      return;
+    }
+    st.textContent = "Browser permission: " + Notification.permission + " (in-app notifications always active).";
+  }
+
+  function maybeDeviceNotify() {
+    if (typeof Notification === "undefined" || Notification.permission !== "granted") { return; }
+    if (!$("pref-device") || !$("pref-device").checked) { return; }
+    try {
+      new Notification("ASHA Talk", { body: "Open ASHA Talk to review a new alert." });
+    } catch (e) {}
+  }
+
+  function setupAuthAndNotifications() {
+    if ($("login-lang") && $("lang")) {
+      $("login-lang").value = $("lang").value;
+      $("login-lang").addEventListener("change", function () {
+        $("lang").value = $("login-lang").value;
+        $("lang").dispatchEvent(new Event("change"));
+      });
+      $("lang").addEventListener("change", function () {
+        $("login-lang").value = $("lang").value;
+      });
+    }
+    if ($("btn-toggle-pw") && $("login-pass")) {
+      $("btn-toggle-pw").onclick = function () {
+        var isPw = $("login-pass").type === "password";
+        $("login-pass").type = isPw ? "text" : "password";
+        $("btn-toggle-pw").setAttribute("aria-pressed", isPw ? "true" : "false");
+        $("btn-toggle-pw").textContent = isPw ? t("btn_hide_pw") : t("btn_show_pw");
+        if ($("pw-live")) { $("pw-live").textContent = isPw ? "Password visible" : "Password hidden"; }
+      };
+    }
+    if ($("btn-login-help") && $("login-help-box")) {
+      $("btn-login-help").onclick = function () { $("login-help-box").hidden = !$("login-help-box").hidden; };
+    }
+    if ($("login-form")) {
+      $("login-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var u = $("login-user") ? $("login-user").value.trim() : "";
+        var p = $("login-pass") ? $("login-pass").value : "";
+        var rem = $("login-remember") ? $("login-remember").checked : false;
+        if ($("login-err")) { $("login-err").hidden = true; }
+        if (!u || !p) {
+          if ($("login-err")) { $("login-err").hidden = false; $("login-err").textContent = t("login_err_empty"); }
+          return;
+        }
+        if ($("btn-login-submit")) { $("btn-login-submit").disabled = true; }
+        api("/api/auth/login", { username: u, password: p, remember_me: rem }).then(function (r) {
+          if ($("btn-login-submit")) { $("btn-login-submit").disabled = false; }
+          if (!r.ok) {
+            if ($("login-pass")) { $("login-pass").value = ""; }
+            if ($("login-err")) { $("login-err").hidden = false; $("login-err").textContent = t("login_err_bad"); }
+            return;
+          }
+          if ($("login-pass")) { $("login-pass").value = ""; }
+          enterApp(r.data);
+          showToast("Signed in successfully", "ok");
+        }, function () {
+          if ($("btn-login-submit")) { $("btn-login-submit").disabled = false; }
+          if ($("login-err")) { $("login-err").hidden = false; $("login-err").textContent = "Network error. Please retry."; }
+        });
+      });
+    }
+    if ($("btn-explore-demo")) {
+      $("btn-explore-demo").onclick = function () {
+        $("btn-explore-demo").disabled = true;
+        api("/api/auth/demo", {}).then(function (r) {
+          $("btn-explore-demo").disabled = false;
+          enterApp(r.ok ? r.data : { user: null });
+          showToast("Demo session started (fictional data)", "ok");
+        }, function () {
+          $("btn-explore-demo").disabled = false;
+          enterApp({ user: null });
+        });
+      };
+    }
+    if ($("btn-notif-bell") && $("notif-drawer")) {
+      $("btn-notif-bell").onclick = function () {
+        var open = $("notif-drawer").hidden;
+        $("notif-drawer").hidden = !open;
+        $("btn-notif-bell").setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) { refreshNotifications(); }
+      };
+    }
+    if ($("btn-notif-close") && $("notif-drawer")) {
+      $("btn-notif-close").onclick = function () {
+        $("notif-drawer").hidden = true;
+        if ($("btn-notif-bell")) { $("btn-notif-bell").setAttribute("aria-expanded", "false"); }
+      };
+    }
+    if ($("notif-filters")) {
+      $("notif-filters").addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest("[data-nfilter]");
+        if (!btn) { return; }
+        NOTIF_FILTER = btn.getAttribute("data-nfilter") || "all";
+        var btns = $("notif-filters").querySelectorAll("[data-nfilter]");
+        for (var i = 0; i < btns.length; i++) { btns[i].classList.toggle("active", btns[i] === btn); }
+        refreshNotifications();
+      });
+    }
+    if ($("btn-notif-read-all")) {
+      $("btn-notif-read-all").onclick = function () {
+        api("/api/notifications/read-all", {}).then(function () { refreshNotifications(); });
+      };
+    }
+    if ($("notif-list")) {
+      $("notif-list").addEventListener("click", function (e) {
+        var openBtn = e.target && e.target.closest("[data-n-open-pid]");
+        if (openBtn) {
+          var pid = parseInt(openBtn.getAttribute("data-n-open-pid"), 10);
+          $("notif-drawer").hidden = true;
+          showSection("patients");
+          if (pid) { viewPatient(pid); }
+          return;
+        }
+        var actBtn = e.target && e.target.closest("[data-n-act]");
+        if (!actBtn) { return; }
+        var nid = actBtn.getAttribute("data-n-id");
+        var act = actBtn.getAttribute("data-n-act");
+        api("/api/notifications/" + nid + "/" + act, {}).then(function () { refreshNotifications(); });
+      });
+    }
+    if ($("btn-account-menu") && $("account-dropdown")) {
+      $("btn-account-menu").onclick = function (e) {
+        e.stopPropagation();
+        var open = $("account-dropdown").hidden;
+        $("account-dropdown").hidden = !open;
+        $("btn-account-menu").setAttribute("aria-expanded", open ? "true" : "false");
+      };
+      $("account-dropdown").addEventListener("click", function (e) {
+        var item = e.target && e.target.closest("[data-acct-act]");
+        if (!item) { return; }
+        var act = item.getAttribute("data-acct-act");
+        $("account-dropdown").hidden = true;
+        if (act === "profile" || act === "prefs" || act === "password") {
+          showSection("settings");
+        } else if (act === "help") {
+          showSection("visit");
+          if ($("cmd-help")) { $("cmd-help").hidden = false; }
+        } else if (act === "signout") {
+          api("/api/auth/logout", {}).then(function () {
+            api("/api/auth/demo/exit", {}).then(function () {
+              S.csrfToken = null;
+              showLoginView();
+              showToast("Signed out", "ok");
+            }, showLoginView);
+          }, showLoginView);
+        }
+      });
+      if (document && document.addEventListener) {
+        document.addEventListener("click", function () {
+          if ($("account-dropdown") && !$("account-dropdown").hidden) { $("account-dropdown").hidden = true; }
+        });
+      }
+    }
+    if ($("pref-device")) {
+      $("pref-device").addEventListener("change", function () {
+        if ($("pref-device").checked && typeof Notification !== "undefined" && Notification.permission === "default") {
+          Notification.requestPermission().then(function (perm) {
+            if (perm !== "granted") { $("pref-device").checked = false; }
+            updateDeviceNotifStatus();
+          }, updateDeviceNotifStatus);
+        } else {
+          updateDeviceNotifStatus();
+        }
+      });
+    }
+    if ($("btn-save-prefs")) {
+      $("btn-save-prefs").onclick = function () {
+        var payload = {
+          followup_reminders: $("pref-followup") ? $("pref-followup").checked : true,
+          referral_updates: $("pref-referral") ? $("pref-referral").checked : true,
+          doc_reminders: $("pref-doc") ? $("pref-doc").checked : true,
+          sync_updates: $("pref-sync") ? $("pref-sync").checked : true,
+          system_updates: $("pref-system") ? $("pref-system").checked : true,
+          device_notifications: $("pref-device") ? $("pref-device").checked : false,
+          sound_enabled: $("pref-sound") ? $("pref-sound").checked : false
+        };
+        api("/api/notification-preferences", payload).then(function (r) {
+          if ($("prefs-msg")) { $("prefs-msg").textContent = r.ok ? "Preferences saved ✅" : "Failed to save"; }
+          if (r.ok) { showToast("Notification preferences saved", "ok"); }
+        });
+      };
+    }
+    if ($("btn-change-pw")) {
+      $("btn-change-pw").onclick = function () {
+        var cur = $("pw-cur") ? $("pw-cur").value : "";
+        var nw = $("pw-new") ? $("pw-new").value : "";
+        api("/api/auth/change-password", { current_password: cur, new_password: nw }).then(function (r) {
+          if ($("pw-cur")) { $("pw-cur").value = ""; }
+          if ($("pw-new")) { $("pw-new").value = ""; }
+          if ($("pw-change-msg")) {
+            $("pw-change-msg").textContent = r.ok ? "Password updated ✅" : (r.data.error || "Update failed");
+          }
+        });
+      };
+    }
+    api("/api/auth/status").then(function (r) {
+      if (r.ok && r.data && (r.data.authenticated || r.data.demo_active)) {
+        enterApp(r.data);
+      } else {
+        showLoginView();
+      }
+    }, function () {
+      showLoginView();
+    });
   }
 
   function setupMobileLifecycle() {
@@ -2070,6 +2384,10 @@
         if (S.draft && typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(S.draft); }
       });
       addEventListener("popstate", function () {
+        if ($("notif-drawer") && !$("notif-drawer").hidden) {
+          $("notif-drawer").hidden = true;
+          return;
+        }
         if ($("patient-profile") && !$("patient-profile").hidden) {
           $("patient-profile").hidden = true;
           return;

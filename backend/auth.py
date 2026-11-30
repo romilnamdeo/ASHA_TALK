@@ -61,15 +61,16 @@ def register_user(username, password, role="asha", display_name=None):
     return {"id": uid, "username": username, "role": role, "display_name": display_name or username}, None
 
 
-def login(username, password, ttl_hours=12):
+def login(username, password, ttl_hours=12, remember_me=False):
     username = (username or "").strip().lower()
     with db.conn() as c:
         row = c.execute("SELECT * FROM users WHERE username=? AND active=1", (username,)).fetchone()
     if not row or not verify_password(password or "", row["password_hash"]):
         return None
+    eff_hours = (24 * 7) if remember_me else ttl_hours
     raw_token = secrets.token_urlsafe(32)
     csrf_token = secrets.token_urlsafe(24)
-    expires = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=ttl_hours)).replace(microsecond=0).isoformat()
+    expires = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=eff_hours)).replace(microsecond=0).isoformat()
     with db._lock, db.conn() as c:
         c.execute(
             "INSERT INTO sessions(token_hash, user_id, csrf_token, expires_at, created_at) VALUES(?,?,?,?,?)",
@@ -79,8 +80,26 @@ def login(username, password, ttl_hours=12):
         "token": raw_token,
         "csrf_token": csrf_token,
         "expires_at": expires,
+        "ttl_seconds": eff_hours * 3600,
         "user": {"id": row["id"], "username": row["username"], "role": row["role"], "display_name": row["display_name"]},
     }
+
+
+def change_password(user_id, current_password, new_password, keep_token=None):
+    if not new_password or len(new_password) < 6:
+        return False, "new password must be at least 6 characters"
+    with db.conn() as c:
+        row = c.execute("SELECT id, password_hash FROM users WHERE id=? AND active=1", (user_id,)).fetchone()
+    if not row or not verify_password(current_password or "", row["password_hash"]):
+        return False, "current password is incorrect"
+    new_hash = hash_password(new_password)
+    with db._lock, db.conn() as c:
+        c.execute("UPDATE users SET password_hash=? WHERE id=?", (new_hash, user_id))
+        if keep_token:
+            c.execute("DELETE FROM sessions WHERE user_id=? AND token_hash!=?", (user_id, _token_hash(keep_token)))
+        else:
+            c.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+    return True, None
 
 
 def get_session(raw_token):

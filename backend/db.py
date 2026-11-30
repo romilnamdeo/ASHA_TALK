@@ -200,6 +200,44 @@ CREATE TABLE IF NOT EXISTS patient_consents (
     recorded_by TEXT,
     recorded_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient_user_id INTEGER,
+    demo_session_id TEXT,
+    notification_type TEXT NOT NULL,
+    priority TEXT NOT NULL DEFAULT 'normal',
+    title_key TEXT,
+    message_key TEXT,
+    params_json TEXT,
+    title_fallback TEXT,
+    body_fallback TEXT,
+    related_entity_type TEXT,
+    related_entity_id INTEGER,
+    deduplication_key TEXT,
+    created_at TEXT NOT NULL,
+    read_at TEXT,
+    archived_at TEXT
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notif_dedup
+ON notifications(COALESCE(recipient_user_id, 0), COALESCE(demo_session_id, ''), COALESCE(deduplication_key, id));
+
+CREATE TABLE IF NOT EXISTS notification_preferences (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    demo_session_id TEXT,
+    followup_reminders INTEGER NOT NULL DEFAULT 1,
+    referral_updates INTEGER NOT NULL DEFAULT 1,
+    doc_reminders INTEGER NOT NULL DEFAULT 1,
+    sync_updates INTEGER NOT NULL DEFAULT 1,
+    system_updates INTEGER NOT NULL DEFAULT 1,
+    device_notifications INTEGER NOT NULL DEFAULT 0,
+    sound_enabled INTEGER NOT NULL DEFAULT 0,
+    quiet_hours_start TEXT,
+    quiet_hours_end TEXT,
+    updated_at TEXT NOT NULL
+);
 """
 
 

@@ -82,8 +82,40 @@ async function main() {
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await sleep(1200);
 
+    console.log('--- 0. Login Page, Password Toggle & Header Controls ---');
+    const loginVisible = await cdp.evalJS("getComputedStyle(document.getElementById('login-view')).display !== 'none' && getComputedStyle(document.getElementById('app-shell')).display === 'none'");
+    ok('Initial load shows Login View and hides App Shell', loginVisible === true);
+    await cdp.evalJS("document.getElementById('btn-toggle-pw').click()");
+    const pwShown = await cdp.evalJS("document.getElementById('login-pass').type === 'text'");
+    await cdp.evalJS("document.getElementById('btn-toggle-pw').click()");
+    const pwHidden = await cdp.evalJS("document.getElementById('login-pass').type === 'password'");
+    ok('Password visibility toggle switches type text/password', pwShown && pwHidden);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'login_desktop.png'));
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 2, mobile: true });
+    await sleep(200);
+    const loginMobOverflow = await cdp.evalJS("document.documentElement.scrollWidth <= window.innerWidth");
+    ok('Mobile 360px Login View has zero horizontal overflow', loginMobOverflow === true);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'login_mobile_360px.png'));
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await cdp.evalJS("document.getElementById('btn-explore-demo').click()");
+    await sleep(600);
+    const appEntered = await cdp.evalJS("getComputedStyle(document.getElementById('login-view')).display === 'none' && getComputedStyle(document.getElementById('app-shell')).display !== 'none'");
+    ok('Explore Demo enters App Shell without credentials', appEntered === true);
+
     // Seed demo data
     await cdp.evalJS("fetch('/api/demo/seed', {method:'POST', body:'{}'}).then(r=>r.json())");
+    await cdp.evalJS("document.getElementById('btn-notif-bell').click()");
+    await sleep(400);
+    const notifOpen = await cdp.evalJS("getComputedStyle(document.getElementById('notif-drawer')).display !== 'none'");
+    ok('Header Notification Bell opens Notification Centre drawer', notifOpen === true);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'notif_drawer.png'));
+    await cdp.evalJS("document.getElementById('btn-notif-close').click()");
+    await cdp.evalJS("document.getElementById('btn-account-menu').click()");
+    await sleep(200);
+    const acctOpen = await cdp.evalJS("getComputedStyle(document.getElementById('account-dropdown')).display !== 'none'");
+    ok('Header Account Avatar opens Account Menu dropdown', acctOpen === true);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'account_menu.png'));
+    await cdp.evalJS("document.body.click()");
 
     console.log('--- 1. Voice Visit UI States & Edit Validation ---');
     const readyHidden = await cdp.evalJS("document.getElementById('state-pill')?.hidden === true && document.getElementById('btn-stop')?.hidden === true");

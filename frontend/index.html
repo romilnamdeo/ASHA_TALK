@@ -14,7 +14,80 @@
     ⚠️ Demonstration prototype. Uses fictional patient data. Not approved for clinical use. Never diagnoses; only flags configured warning signs.
   </div>
 
-  <div class="app-shell">
+  <!-- PROFESSIONAL LOGIN VIEW -->
+  <section id="login-view" class="login-wrap" aria-label="Sign in to ASHA Talk">
+    <div class="login-card">
+      <div class="login-brand-panel">
+        <div class="login-brand-top">
+          <img src="icon.svg" alt="ASHA Talk logo" class="login-logo">
+          <div>
+            <h1 class="login-brand-title">ASHA Talk</h1>
+            <p class="login-tagline" data-i18n="tagline">Talk after the visit, the register fills itself, and help is called.</p>
+          </div>
+        </div>
+        <p class="login-intro" data-i18n="login_intro">Voice-first maternal healthcare documentation assistant designed for rural ASHA workers.</p>
+        <ul class="login-features">
+          <li data-i18n="login_feat_voice">🎙️ Natural voice capture in 6 Indian languages</li>
+          <li data-i18n="login_feat_patients">👩 Longitudinal patient tracking &amp; duplicate checks</li>
+          <li data-i18n="login_feat_tasks">📅 Automated follow-up &amp; referral preparation</li>
+          <li data-i18n="login_feat_offline">📴 Offline documentation &amp; automatic sync</li>
+        </ul>
+      </div>
+
+      <div class="login-form-panel">
+        <div class="login-top-bar">
+          <label class="lang-label" for="login-lang" data-i18n="lang_label">Language:</label>
+          <select id="login-lang" aria-label="Login language selector">
+            <option value="hi-IN">हिन्दी (Hindi)</option>
+            <option value="hinglish">Hinglish (Speech: hi-IN)</option>
+            <option value="mr-IN">मराठी (Marathi)</option>
+            <option value="bn-IN">বাংলা (Bengali)</option>
+            <option value="gu-IN">ગુજરાતી (Gujarati)</option>
+            <option value="en-IN">English</option>
+          </select>
+        </div>
+
+        <h2 class="login-heading" data-i18n="login_welcome">Welcome back</h2>
+        <p class="muted small-note" data-i18n="login_sub">Sign in with your ASHA Talk account or explore the synthetic demonstration.</p>
+
+        <form id="login-form" novalidate>
+          <div id="login-err" class="warn" role="alert" hidden></div>
+          <label class="field-lbl">
+            <span data-i18n="login_user_lbl">Username</span>
+            <input id="login-user" name="username" type="text" autocomplete="username" required placeholder="e.g. sunita_asha">
+          </label>
+          <label class="field-lbl" style="margin-top:10px">
+            <span data-i18n="login_pass_lbl">Password</span>
+            <div class="pw-wrap">
+              <input id="login-pass" name="password" type="password" autocomplete="current-password" spellcheck="false" required placeholder="••••••••">
+              <button id="btn-toggle-pw" type="button" class="btn btn-sm btn-outline pw-toggle" aria-pressed="false" aria-label="Show password" data-i18n="btn_show_pw">Show</button>
+            </div>
+          </label>
+          <span id="pw-live" class="sr-only" aria-live="polite"></span>
+
+          <label class="inline" style="margin-top:10px">
+            <input type="checkbox" id="login-remember">
+            <span data-i18n="login_remember">Keep me signed in (7 days — avoid on shared phones)</span>
+          </label>
+
+          <button id="btn-login-submit" type="submit" class="btn full-w" style="margin-top:12px" data-i18n="btn_sign_in">Sign In</button>
+        </form>
+
+        <div class="login-help-row">
+          <button id="btn-login-help" type="button" class="link-btn" data-i18n="login_need_help">Need help signing in?</button>
+        </div>
+        <div id="login-help-box" class="info-box small-note" hidden data-i18n="login_help_text">
+          Contact your ANM supervisor or block administrator to reset your password or activate an account. No personal phone or Aadhaar is required.
+        </div>
+
+        <div class="login-divider"><span data-i18n="login_or">or</span></div>
+        <button id="btn-explore-demo" type="button" class="btn btn-outline full-w" data-i18n="btn_explore_demo">🚀 Explore Demo (No Sign-In Needed)</button>
+        <p class="muted small-note center-txt" style="margin-top:8px" data-i18n="login_demo_note">Uses fictional patient data only. Restricted demo session.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="app-shell" id="app-shell" hidden>
     <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
       <div>
         <div class="brand">
@@ -63,6 +136,25 @@
             <option value="gu-IN">ગુજરાતી (Gujarati)</option>
             <option value="en-IN">English</option>
           </select>
+          <button id="btn-notif-bell" class="icon-btn" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notif-drawer">
+            🔔<span id="notif-badge" class="notif-badge" hidden>0</span>
+          </button>
+          <div class="account-menu-wrap" id="account-menu-wrap">
+            <button id="btn-account-menu" class="account-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">
+              <span id="account-avatar" class="avatar-circle">D</span>
+            </button>
+            <div id="account-dropdown" class="account-dropdown" role="menu" hidden>
+              <div class="acct-head">
+                <strong id="acct-name">Demo Session</strong>
+                <div id="acct-role" class="muted small-note">Synthetic Demo</div>
+              </div>
+              <button type="button" class="acct-item" data-acct-act="profile" role="menuitem" data-i18n="acct_profile">👤 My Profile</button>
+              <button type="button" class="acct-item" data-acct-act="prefs" role="menuitem" data-i18n="acct_prefs">🔔 Notification Preferences</button>
+              <button type="button" class="acct-item" id="acct-pw-item" data-acct-act="password" role="menuitem" hidden data-i18n="acct_change_pw">🔑 Change Password</button>
+              <button type="button" class="acct-item" data-acct-act="help" role="menuitem" data-i18n="acct_help">❓ Help</button>
+              <button type="button" class="acct-item danger" id="acct-signout-btn" data-acct-act="signout" role="menuitem" data-i18n="acct_exit_demo">🚪 Exit Demo / Sign Out</button>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -521,13 +613,68 @@
             </div>
             <div id="auth-msg" class="small-note muted" style="margin-top:6px"></div>
           </div>
+
+          <div class="card" id="notif-prefs-card">
+            <h3 data-i18n="notif_prefs_title">🔔 Notification Preferences</h3>
+            <p class="muted small-note" data-i18n="notif_prefs_sub">Control in-app reminders and optional browser notifications. Critical warning records always remain visible inside the app.</p>
+            <div class="stack" style="margin-top:8px">
+              <label class="inline"><input type="checkbox" id="pref-followup" checked> <span data-i18n="pref_followup">Follow-up reminders</span></label>
+              <label class="inline"><input type="checkbox" id="pref-referral" checked> <span data-i18n="pref_referral">Referral updates</span></label>
+              <label class="inline"><input type="checkbox" id="pref-doc" checked> <span data-i18n="pref_doc">Documentation reminders</span></label>
+              <label class="inline"><input type="checkbox" id="pref-sync" checked> <span data-i18n="pref_sync">Synchronization updates</span></label>
+              <label class="inline"><input type="checkbox" id="pref-system" checked> <span data-i18n="pref_system">System notifications</span></label>
+              <label class="inline"><input type="checkbox" id="pref-device"> <span data-i18n="pref_device">Enable device notifications (privacy-preserving)</span></label>
+              <label class="inline"><input type="checkbox" id="pref-sound"> <span data-i18n="pref_sound">Notification sound (never interrupts speech)</span></label>
+            </div>
+            <div id="device-notif-status" class="small-note muted" style="margin-top:6px"></div>
+            <div class="row row-start" style="margin-top:10px">
+              <button id="btn-save-prefs" class="btn btn-sm" type="button" data-i18n="btn_save_prefs">Save Preferences</button>
+              <span id="prefs-msg" class="small-note muted"></span>
+            </div>
+          </div>
+
+          <div class="card" id="account-security-card" hidden>
+            <h3 data-i18n="acct_change_pw">🔑 Change Password</h3>
+            <div class="grid" style="margin-top:8px">
+              <label class="field-lbl"><span data-i18n="pw_current">Current Password</span> <input id="pw-cur" type="password" autocomplete="current-password" spellcheck="false"></label>
+              <label class="field-lbl"><span data-i18n="pw_new">New Password (min 6 chars)</span> <input id="pw-new" type="password" autocomplete="new-password" spellcheck="false"></label>
+            </div>
+            <div class="row row-start" style="margin-top:8px">
+              <button id="btn-change-pw" class="btn btn-sm" type="button" data-i18n="btn_update_pw">Update Password</button>
+              <span id="pw-change-msg" class="small-note muted"></span>
+            </div>
+          </div>
         </section>
       </main>
     </div>
   </div>
 
+  <!-- Notification Centre Drawer -->
+  <aside id="notif-drawer" class="notif-drawer" aria-label="Notification Centre" hidden>
+    <div class="notif-head">
+      <h3 data-i18n="notif_title">🔔 Notifications</h3>
+      <div class="row row-start" style="margin:0">
+        <button id="btn-notif-read-all" class="btn btn-sm btn-outline" type="button" data-i18n="notif_mark_all">Mark All Read</button>
+        <button id="btn-notif-close" class="btn btn-sm btn-outline" type="button" aria-label="Close notifications">✖</button>
+      </div>
+    </div>
+    <div class="notif-filters" id="notif-filters">
+      <button class="chip active" data-nfilter="all" data-i18n="nf_all">All</button>
+      <button class="chip" data-nfilter="unread" data-i18n="nf_unread">Unread</button>
+      <button class="chip" data-nfilter="high" data-i18n="nf_priority">Priority</button>
+      <button class="chip" data-nfilter="followup" data-i18n="nf_followup">Follow-ups</button>
+      <button class="chip" data-nfilter="referral" data-i18n="nf_referral">Referrals</button>
+      <button class="chip" data-nfilter="system" data-i18n="nf_system">System</button>
+    </div>
+    <div id="notif-list" class="notif-list"></div>
+    <div id="notif-empty" class="muted center-txt" style="padding:20px" hidden data-i18n="notif_empty">No notifications right now.</div>
+  </aside>
+
+  <!-- Non-blocking Toast Region -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
   <!-- Mobile Bottom Navigation -->
-  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
+  <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation" hidden>
     <button class="bnav-btn active" data-nav="visit">🎙️<span data-i18n="bnav_visit">Visit</span></button>
     <button class="bnav-btn" data-nav="dashboard">📊<span data-i18n="bnav_dashboard">Dash</span></button>
     <button class="bnav-btn" data-nav="patients">👩<span data-i18n="bnav_patients">Patients</span></button>
