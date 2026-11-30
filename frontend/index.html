@@ -121,16 +121,18 @@
               <button id="go" class="btn" data-i18n="btn_submit">Go</button>
             </div>
 
-            <div class="chips" id="demo-chips">
-              <span class="muted" data-i18n="demo_label">Demo examples (no mic needed):</span>
-              <button class="chip" data-s="Sunita Devi saat mahine ki pregnant hain, BP 150 by 100 hai, pairon mein swelling hai aur headache bhi hai.">🔴 RED (150/100 + symptoms)</button>
-              <button class="chip" data-s="Meena devi teen mahine ki pregnant hain, BP 110/70, sab theek hai.">🟢 Normal</button>
-              <button class="chip" data-s="Poonam hai, teen mahine, BP kitna tha yaad nahi.">⚪ BP missing</button>
-              <button class="chip" data-s="Rekha six months pregnant hai, BP 150 by 100 hai. Nahi, BP 120 by 80 tha.">✏️ Spoken correction</button>
-              <button class="chip" data-s="सीमा सात महिन्यांची गरोदर आहे, बीपी 145 बाय 95, पाय सुजले आहेत.">मराठी Demo</button>
-              <button class="chip" data-s="রিনা সাত মাসের গর্ভবতী, বিপি 150 বাই 100, পা ফোলা এবং মাথাব্যথা আছে।">বাংলা Demo</button>
-              <button class="chip" data-s="કવિતા સાત મહિનાની ગર્ભવતી છે, બીપી 150 બાય 100, પગમાં સોજો છે.">ગુજરાતી Demo</button>
-            </div>
+            <details id="demo-details" class="collapsible-box">
+              <summary data-i18n="demo_label">Demo examples (no mic needed):</summary>
+              <div class="chips" id="demo-chips">
+                <button class="chip" data-s="Sunita Devi saat mahine ki pregnant hain, BP 150 by 100 hai, pairon mein swelling hai aur headache bhi hai.">🔴 RED (150/100 + symptoms)</button>
+                <button class="chip" data-s="Meena devi teen mahine ki pregnant hain, BP 110/70, sab theek hai.">🟢 Normal</button>
+                <button class="chip" data-s="Poonam hai, teen mahine, BP kitna tha yaad nahi.">⚪ BP missing</button>
+                <button class="chip" data-s="Rekha six months pregnant hai, BP 150 by 100 hai. Nahi, BP 120 by 80 tha.">✏️ Spoken correction</button>
+                <button class="chip" data-s="सीमा सात महिन्यांची गरोदर आहे, बीपी 145 बाय 95, पाय सुजले आहेत.">मराठी Demo</button>
+                <button class="chip" data-s="রিনা সাত মাসের গর্ভবতী, বিপি 150 বাই 100, পা ফোলা এবং মাথাব্যথা আছে।">বাংলা Demo</button>
+                <button class="chip" data-s="કવિતા સાત મહિનાની ગર્ભવતી છે, બીપી 150 બાય 100, પગમાં સોજો છે.">ગુજરાતી Demo</button>
+              </div>
+            </details>
             <div class="cmd-help-bar">
               <button id="cmd-help-toggle" class="btn btn-sm btn-outline" type="button" data-i18n="cmd_help_btn">🗣️ Voice Commands</button>
               <span class="muted small-note" data-i18n="cmd_help_hint">Say “Open dashboard”, “Check overdue”, “Read briefing”, “Marathi mein bolo”…</span>

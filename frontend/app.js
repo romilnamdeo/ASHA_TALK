@@ -115,6 +115,35 @@
   function symName(code) { return I18N ? I18N.symLabel(lang(), code) : code; }
   function setStatus(txt) { if ($("status")) { $("status").textContent = txt; } }
 
+  function renderControls(code) {
+    var isErr = code === "error" || code === "denied" || S.convState === CONV_STATES.ERROR_RECOVERY;
+    var isListen = Boolean(S.listening || code === "listening");
+    var isProc = code === "processing";
+    var isClarify = S.mode === "clarify";
+    var isConfirm = S.mode === "confirm" && !isErr;
+    var isSaved = (S.mode === "saved" || S.mode === "referral") && !isErr;
+    var activeFlow = isListen || S.paused || isClarify || isConfirm;
+
+    if ($("btn-stop")) { $("btn-stop").hidden = !isListen; }
+    if ($("btn-pause")) {
+      $("btn-pause").hidden = isErr || isSaved || !activeFlow;
+      $("btn-pause").textContent = S.paused ? t("btn_resume") : t("btn_pause");
+    }
+    if ($("btn-cancel-visit")) {
+      $("btn-cancel-visit").hidden = isErr || isSaved || !(activeFlow || Boolean(S.draft));
+    }
+    if ($("btn-retry")) { $("btn-retry").hidden = !isErr; }
+    if ($("clarify-actions")) { $("clarify-actions").hidden = !isClarify || isListen || isProc; }
+    if ($("btn-not-measured")) { $("btn-not-measured").hidden = !(isClarify && S.answering === "bp"); }
+    if ($("btn-no-symptoms")) { $("btn-no-symptoms").hidden = !(isClarify && S.answering === "symptoms"); }
+    if ($("btn-sym-unknown")) { $("btn-sym-unknown").hidden = !(isClarify && S.answering === "symptoms"); }
+    if ($("confirm")) { $("confirm").hidden = !(isClarify || isConfirm || isSaved); }
+    if ($("confirm-btns")) { $("confirm-btns").hidden = !isConfirm; }
+    if ($("saved-actions")) { $("saved-actions").hidden = !isSaved; }
+    if ($("refcard")) { $("refcard").hidden = S.mode !== "referral"; }
+    if ($("go")) { $("go").disabled = isProc; }
+  }
+
   function setVoiceState(code, label) {
     var stateMap = {
       ready: CONV_STATES.IDLE,
@@ -150,15 +179,7 @@
     if ($("btn-stop") && !S.listening && code !== "listening") {
       $("btn-stop").hidden = true;
     }
-    var bp = $("btn-pause");
-    var bc = $("btn-cancel-visit");
-    var canPause = S.listening || S.paused || (S.mode !== "idle" && code !== "error" && code !== "denied");
-    var canCancel = S.listening || S.paused || Boolean(S.draft) || (S.mode !== "idle" && code !== "error" && code !== "denied");
-    if (bp) {
-      bp.hidden = !canPause;
-      bp.textContent = S.paused ? t("btn_resume") : t("btn_pause");
-    }
-    if (bc) { bc.hidden = !canCancel; }
+    renderControls(code);
 
     var el = $("state-pill");
     if (!el) { return; }
@@ -1056,6 +1077,7 @@
           api("/api/consent", { patient_id: d.patient_id, language: speechLocale(), scope: "maternal_visit_recording" }).then(function () {}, function () {});
         }
         api("/api/analytics/event", { event_type: "visit_saved", input_mode: S.source || "voice", language: speechLocale() }).then(function () {}, function () {});
+        S.mode = d.referral_suggested ? "referral" : "saved";
         setVoiceState("saved", t("saved_status", { due: d.next_visit_due }));
         setStatus(t("saved_status", { due: d.next_visit_due }));
         showBanner(d.risk);

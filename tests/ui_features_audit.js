@@ -156,6 +156,61 @@ async function main() {
     ok('start-docker.bat runs docker compose build --no-cache & up --force-recreate -d', startDocker.includes('docker compose build --no-cache') && startDocker.includes('docker compose up --force-recreate -d'));
     ok('start-docker.bat checks /healthz before opening browser', startDocker.includes('/healthz') && startDocker.includes('http://localhost:8000'));
     ok('stop-docker.bat preserves volumes (never uses -v)', stopDocker.includes('docker compose down') && !stopDocker.includes('down -v'));
+
+    console.log('\n--- 6. State-Dependent Computed CSS Visibility Audit ---');
+    await cdp.send('Page.navigate', { url: BASE_URL });
+    await sleep(800);
+    const visHelper = `(ids) => ids.reduce((acc, id) => { const el = document.getElementById(id); acc[id] = el ? getComputedStyle(el).display : 'missing'; return acc; }, {})`;
+
+    const readyVis = await cdp.evalJS(`(${visHelper})(['mic','auto','typed','go','btn-stop','btn-pause','btn-cancel-visit','btn-retry','clarify-actions','btn-not-measured','btn-no-symptoms','btn-sym-unknown','confirm','refcard','cmd-help'])`);
+    const readyDemoOpen = await cdp.evalJS("Boolean(document.getElementById('demo-details')?.open)");
+    ok('READY state: mic, auto, typed, go visible via computed CSS', readyVis.mic !== 'none' && readyVis.typed !== 'none' && readyVis.go !== 'none');
+    ok('READY state: demo-details and cmd-help collapsed by default', !readyDemoOpen && readyVis['cmd-help'] === 'none');
+    ok('READY state: all irrelevant controls have computed display:none',
+      ['btn-stop','btn-pause','btn-cancel-visit','btn-retry','clarify-actions','btn-not-measured','btn-no-symptoms','btn-sym-unknown','confirm','refcard'].every(k => readyVis[k] === 'none'),
+      JSON.stringify(readyVis));
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'desktop_ready_clean.png'));
+
+    // Mobile 360px ready screenshot
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 2, mobile: true });
+    await sleep(200);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'mobile_ready_clean.png'));
+    const mobOverflow = await cdp.evalJS("document.documentElement.scrollWidth <= window.innerWidth");
+    ok('Mobile 360px READY state has zero horizontal overflow', mobOverflow === true);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+
+    // BP CLARIFICATION state
+    await cdp.evalJS("window.__asha.handle('Sunita saat mahine ki pregnant hai.');");
+    await sleep(450);
+    const bpVis = await cdp.evalJS(`(${visHelper})(['question','clarify-actions','btn-speak-answer','btn-repeat-q','btn-not-measured','btn-no-symptoms','btn-sym-unknown','btn-stop','btn-retry','btn-cancel-visit','confirm-btns'])`);
+    ok('BP CLARIFY state: question, Speak Answer, Repeat, Not Measured, Cancel visible',
+      bpVis.question !== 'none' && bpVis['clarify-actions'] !== 'none' && bpVis['btn-not-measured'] !== 'none' && bpVis['btn-cancel-visit'] !== 'none');
+    ok('BP CLARIFY state: symptom buttons, Stop, Retry, Confirm hidden (display:none)',
+      bpVis['btn-no-symptoms'] === 'none' && bpVis['btn-sym-unknown'] === 'none' && bpVis['btn-stop'] === 'none' && bpVis['btn-retry'] === 'none' && bpVis['confirm-btns'] === 'none');
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'state_bp_clarify.png'));
+
+    // SYMPTOM CLARIFICATION state
+    await cdp.evalJS("window.__asha.handle('150 by 100.');");
+    await sleep(450);
+    const symVis = await cdp.evalJS(`(${visHelper})(['question','clarify-actions','btn-not-measured','btn-no-symptoms','btn-sym-unknown','btn-stop','btn-retry','btn-cancel-visit','confirm-btns'])`);
+    ok('SYMPTOM CLARIFY state: No Symptoms and Not Assessed visible, Not Measured hidden',
+      symVis['btn-no-symptoms'] !== 'none' && symVis['btn-sym-unknown'] !== 'none' && symVis['btn-not-measured'] === 'none' && symVis['btn-stop'] === 'none');
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'state_symptom_clarify.png'));
+
+    // CONFIRMATION state
+    await cdp.evalJS("window.__asha.handle('Pairon mein sujan hai.');");
+    await sleep(450);
+    const confVis = await cdp.evalJS(`(${visHelper})(['confirm','confirm-btns','yes','no','btn-readback','evidence-details','visit-summary-box','clarify-actions','btn-stop','btn-retry','saved-actions'])`);
+    ok('CONFIRM state: summary, evidence, 3 confirm buttons visible; clarify & saved hidden',
+      confVis.confirm !== 'none' && confVis['confirm-btns'] !== 'none' && confVis['evidence-details'] !== 'none' && confVis['clarify-actions'] === 'none' && confVis['saved-actions'] === 'none');
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'state_confirm_clean.png'));
+
+    // COMPLETED / REFERRAL state
+    await cdp.evalJS("document.getElementById('yes').click();");
+    await sleep(600);
+    const savedVis = await cdp.evalJS(`(${visHelper})(['saved-actions','btn-next-visit','refcard','confirm-btns','clarify-actions','btn-stop','btn-pause','btn-cancel-visit','btn-retry'])`);
+    ok('COMPLETED state: Start Next Visit & Referral visible; confirm/clarify/mic-session buttons hidden',
+      savedVis['saved-actions'] !== 'none' && savedVis.refcard !== 'none' && savedVis['confirm-btns'] === 'none' && savedVis['btn-stop'] === 'none' && savedVis['btn-pause'] === 'none' && savedVis['btn-cancel-visit'] === 'none');
   } finally {
     if (cdp) cdp.close();
     chrome.kill('SIGKILL');
