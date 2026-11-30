@@ -988,11 +988,45 @@
     $("notes").textContent = (notes || []).indexOf("bp_changed") >= 0
       ? pickLocalized({ hi: "बीपी दो बार बोला गया; आख़िरी मान लिया गया।", en: "BP was spoken twice; latest reading kept.", hinglish: "BP do baar bola gaya; aakhri reading li gayi.", mr: "बीपी दोनदा सांगितला; शेवटचा आकडा घेतला." })
       : "";
+    var evBox = $("evidence-details"), evList = $("evidence-list");
+    if (evBox && evList) {
+      var ev = rec.evidence || {};
+      var keys = Object.keys(ev);
+      if (keys.length) {
+        evBox.hidden = false;
+        var lblMap = { name: t("fld_name"), pregnancy_month: t("fld_month"), bp: t("fld_bp"), symptoms: t("fld_symptoms") };
+        evList.innerHTML = keys.map(function (k) {
+          var item = ev[k] || {};
+          var tag = item.clarified ? "clarified" : "initial";
+          return '<div class="evidence-item"><b>' + esc(lblMap[k] || k) + "</b>: " + esc(item.value) +
+            ' <span class="muted">(' + esc(item.input_mode || "voice") + ", " + tag + ')</span>' +
+            '<div class="muted">"' + esc(item.source_fragment || "") + '"</div></div>';
+        }).join("");
+      } else {
+        evBox.hidden = true;
+        evList.innerHTML = "";
+      }
+    }
+    var sumBox = $("visit-summary-box");
+    if (sumBox) {
+      if (rec.name && rec.pregnancy_month != null && (rec.bp_not_taken || rec.bp_systolic != null) && rec.symptom_status && rec.symptom_status !== "not_asked") {
+        sumBox.hidden = false;
+        var dtStr = new Date().toISOString().slice(0, 10);
+        sumBox.innerHTML = "<strong>" + esc(dtStr) + "</strong> — " + esc(rec.name) + ", " + esc(moTxt) + ", BP " + esc(bpTxt) + ", " + esc(t("fld_symptoms")) + ": " + esc(sy);
+      } else {
+        sumBox.hidden = true;
+      }
+    }
   }
 
   function save() {
     if (S.saving || !S.draft) { return; }
     S.saving = true;
+    if (S.draft.evidence) {
+      Object.keys(S.draft.evidence).forEach(function (k) {
+        if (S.draft.evidence[k]) { S.draft.evidence[k].confirmed = true; }
+      });
+    }
     setVoiceState("processing", t("processing_status"));
     var settings = store("asha") || {};
     var cid = "cid-" + Date.now() + "-" + Math.random().toString(36).slice(2, 7);
@@ -1576,6 +1610,9 @@
     }
     if ($("btn-sym-unknown")) {
       $("btn-sym-unknown").onclick = function () { handle("Not assessed"); };
+    }
+    if ($("ref-print")) {
+      $("ref-print").onclick = function () { if (typeof window.print === "function") { window.print(); } };
     }
     if ($("btn-next-visit")) { $("btn-next-visit").onclick = discardVisit; }
 

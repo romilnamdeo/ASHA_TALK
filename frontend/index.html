@@ -145,6 +145,11 @@
             <h2 data-i18n="confirm_title">📋 Please Check Visit Summary</h2>
             <div id="fields" class="summary-large"></div>
             <div id="notes" class="small-note"></div>
+            <div id="visit-summary-box" class="info-box" hidden></div>
+            <details id="evidence-details" class="evidence-box" hidden>
+              <summary data-i18n="evidence_title">🔍 Source Information (How this was recorded)</summary>
+              <div id="evidence-list" class="small-note"></div>
+            </details>
             <div id="banner" class="banner" hidden></div>
             <label class="inline consent-row"><input type="checkbox" id="consent-check" checked> <span data-i18n="consent_label">Patient verbal consent obtained for recording this maternal health visit.</span></label>
             <div id="saved-followup" class="info-box" hidden></div>
@@ -194,6 +199,7 @@
               <button id="ref-gps-remove" class="btn btn-outline btn-sm" type="button" data-i18n="btn_remove_gps">✖ Remove Location</button>
               <a id="ref-maps-link" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener" hidden data-i18n="btn_open_asha_map">🗺️ Open ASHA's Captured Location</a>
               <button id="ref-copy" class="btn btn-outline btn-sm" type="button" data-i18n="btn_copy_ref">📋 Copy Preview</button>
+              <button id="ref-print" class="btn btn-outline btn-sm" type="button" data-i18n="btn_print_ref">🖨️ Print Summary</button>
               <button id="ref-view-patient" class="btn btn-outline btn-sm" type="button" data-i18n="btn_view_patient">👩 View Patient</button>
             </div>
           </section>

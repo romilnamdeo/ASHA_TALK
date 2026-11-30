@@ -1,0 +1,44 @@
+{
+  "description": "Held-out evaluation multi-turn conversational dataset for ASHA Talk (synthetic data only, not used for rule tuning).",
+  "cases": [
+    {
+      "id": "held-1",
+      "description": "Out-of-order English + Hinglish visit",
+      "turns": [
+        {"text": "Anita 8 months pregnant", "expect_complete": false, "expect_next": "bp"},
+        {"text": "130 by 85", "expect_complete": false, "expect_next": "symptoms"},
+        {"text": "koi lakshan nahi", "expect_complete": true, "expect_symptoms": [], "expect_status": "none_confirmed", "expect_risk": "green"}
+      ]
+    },
+    {
+      "id": "held-2",
+      "description": "Marathi single-turn complete visit",
+      "turns": [
+        {"text": "सीमा सात महिन्यांची गरोदर आहे, बीपी 145 बाय 95, पाय सुजले आहेत.", "expect_complete": true, "expect_symptoms": ["swelling"], "expect_status": "reported", "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "held-3",
+      "description": "Bengali single-turn complete visit",
+      "turns": [
+        {"text": "রিনা সাত মাসের গর্ভবতী, বিপি 150 বাই 100, পা ফোলা এবং মাথাব্যথা আছে।", "expect_complete": true, "expect_symptoms": ["headache", "swelling"], "expect_status": "reported", "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "held-4",
+      "description": "Gujarati single-turn complete visit",
+      "turns": [
+        {"text": "કવિતા સાત મહિનાની ગર્ભવતી છે, બીપી 150 બાય 100, પગમાં સોજો છે.", "expect_complete": true, "expect_symptoms": ["swelling"], "expect_status": "reported", "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "held-5",
+      "description": "Contextual name and month correction",
+      "turns": [
+        {"text": "Sita 7 mahine BP 120/80, sab theek hai.", "expect_complete": true, "expect_risk": "green"},
+        {"text": "Nahi, naam Suman hai.", "expect_complete": true, "expect_name": "Suman"},
+        {"text": "Saat nahi, aath mahine.", "expect_complete": true, "expect_month": 8}
+      ]
+    }
+  ]
+}

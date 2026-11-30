@@ -157,24 +157,30 @@ FIELDS = (
     "address",
     "uncertain_fields",
     "correction_details",
+    "evidence",
 )
 
 
 def empty():
-    return {k: None for k in FIELDS} | {"symptoms": [], "symptom_status": "not_asked", "uncertain_fields": [], "bp_not_taken": False, "address": {}}
+    return {k: None for k in FIELDS} | {"symptoms": [], "symptom_status": "not_asked", "uncertain_fields": [], "bp_not_taken": False, "address": {}, "evidence": {}}
 
 
 def merge(base, new, union_symptoms=True):
     out = dict(base)
+    negated = set(new.get("negated_symptoms") or [])
     for k in FIELDS:
         v = new.get(k)
         if k == "symptoms":
-            out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
+            cur = set(base.get(k) or []) | set(v or []) if union_symptoms else set(v or [])
+            cur -= negated
+            out[k] = sorted(cur)
         elif k == "uncertain_fields":
             out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
         elif k == "symptom_status":
             if out.get("symptoms") or out.get("other_symptoms") or v == "reported":
                 out[k] = "reported"
+            elif negated and not out.get("symptoms") and not out.get("other_symptoms"):
+                out[k] = "none_confirmed"
             elif v and v != "not_asked":
                 out[k] = v
             elif not out.get(k):
@@ -185,6 +191,12 @@ def merge(base, new, union_symptoms=True):
                 if av:
                     merged_addr[ak] = av
             out[k] = merged_addr
+        elif k == "evidence":
+            merged_ev = dict(base.get("evidence") or {})
+            for ek, ev in (v or {}).items():
+                if ev:
+                    merged_ev[ek] = ev
+            out[k] = merged_ev
         elif v is not None:
             out[k] = v
     return out
@@ -337,8 +349,10 @@ def api_process(b):
         return 400, {"error": "empty text"}
 
     notes, source = [], "built-in parser"
+    input_mode = b.get("input_mode") or "voice"
     if draft and answering:
-        rec = merge(draft, vp.parse_answer(answering, text))
+        delta = vp.parse_answer(answering, text)
+        rec = merge(draft, delta)
         cand_names = []
     else:
         new, source, notes = extract(text)
@@ -349,9 +363,33 @@ def api_process(b):
             rec = merge(draft, new)
         else:
             rec = merge(empty(), new)
+        delta = new
         for extra_k in ("negated_symptoms", "unknown_symptoms", "past_symptoms"):
             if new.get(extra_k):
                 rec[extra_k] = new[extra_k]
+
+    # Source-linked evidence tracking (no fabricated confidence scores)
+    ev = dict(rec.get("evidence") or {})
+    frag = text[:160]
+    if delta.get("name") and rec.get("name"):
+        ev["name"] = {"value": rec["name"], "source_fragment": frag, "input_mode": input_mode, "clarified": bool(answering), "confirmed": False}
+    if delta.get("pregnancy_month") is not None and rec.get("pregnancy_month") is not None:
+        ev["pregnancy_month"] = {"value": rec["pregnancy_month"], "source_fragment": frag, "input_mode": input_mode, "clarified": bool(answering), "confirmed": False}
+    if delta.get("bp_systolic") is not None or delta.get("bp_not_taken"):
+        bp_val = "Not measured" if rec.get("bp_not_taken") else f"{rec.get('bp_systolic')}/{rec.get('bp_diastolic')}"
+        ev["bp"] = {"value": bp_val, "source_fragment": frag, "input_mode": input_mode, "clarified": bool(answering), "confirmed": False}
+    if delta.get("symptoms") or delta.get("other_symptoms") or delta.get("negated_symptoms") or (delta.get("symptom_status") and delta.get("symptom_status") != "not_asked"):
+        sym_val = rec.get("symptoms") or ([] if rec.get("symptom_status") != "reported" else [])
+        if rec.get("other_symptoms"):
+            sym_val = list(sym_val) + [rec["other_symptoms"]]
+        ev["symptoms"] = {
+            "value": ", ".join(sym_val) if sym_val else rec.get("symptom_status"),
+            "source_fragment": frag,
+            "input_mode": input_mode,
+            "clarified": bool(answering),
+            "confirmed": False,
+        }
+    rec["evidence"] = ev
 
     # Check for duplicate patients with same name if patient_id is not yet selected
     duplicate_patients = []

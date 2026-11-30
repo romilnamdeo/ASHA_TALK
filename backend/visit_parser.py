@@ -98,6 +98,7 @@ SYMPTOMS = {
 }
 NONE_SYMPTOM_PHRASES = (
     "no symptom", "no symptoms", "none", "nothing", "all normal", "sab theek", "sab thik",
+    "aaj nahi", "ab nahi", "aaj theek", "कोई लक्षण नहीं",
     "koi lakshan nahi", "koi takleef nahi", "koi dikkat nahi", "koi pareshani nahi",
     "koi samasya nahi", "normal", "कोई लक्षण नहीं", "कोई परेशानी नहीं", "कोई दिक्कत नहीं",
     "सब ठीक", "काही त्रास नाही", "सर्व ठीक", "कोणतीही लक्षणे नाहीत",
@@ -110,7 +111,7 @@ NOT_ASSESSED_PHRASES = (
 )
 NEG_WORDS = ("nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही", "না", "নয়", "নেই", "નથી", "ના")
 UNKNOWN_WORDS = ("pata nahi", "maloom nahi", "not sure", "don't know", "dont know", "पता नहीं", "माहित नाही", "जानी ना", "জানি না", "ખબર નથી")
-PAST_WORDS = ("pehle", "earlier", "before", "previously", "पहले", "आधी", "আগে", "પહેલાં")
+PAST_WORDS = ("pehle", "pichli baar", "pichhle", "last time", "last visit", "earlier", "before", "previously", "पहले", "पिछली बार", "आधी", "আগে", "પહેલાં")
 
 
 def _norm(text):
@@ -203,7 +204,11 @@ def parse_symptoms_detailed(text):
                 window = head + " " + tail
                 is_unk = any(w in tail or w in head for w in UNKNOWN_WORDS)
                 is_neg = any(w in tail for w in NEG_WORDS) or head.strip().endswith(("no", "koi", "बिना", "bina"))
-                is_past = any(w in head for w in PAST_WORDS) and ("ab nahi" in t[i:] or "अभी नहीं" in t[i:] or is_neg)
+                is_past = any(w in head for w in PAST_WORDS) and (
+                    any(x in t[i:] for x in ("ab nahi", "aaj nahi", "अभी नहीं", "आज नहीं", "no longer", "not now", "aaj theek"))
+                    or is_neg
+                    or ("tha" in tail and "abhi" not in tail and "still" not in tail)
+                )
                 if is_unk:
                     if code not in unknown:
                         unknown.append(code)

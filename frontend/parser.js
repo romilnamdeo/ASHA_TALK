@@ -35,6 +35,7 @@
   };
   var NONE_SYMPTOM_PHRASES = [
     "no symptom", "no symptoms", "none", "nothing", "normal", "all good", "all fine", "feeling fine",
+    "aaj nahi", "ab nahi", "aaj theek",
     "koi lakshan nahi", "lakshan nahi", "koi pareshani nahi", "pareshani nahi", "koi takleef nahi", "takleef nahi",
     "koi dikat nahi", "koi dikkat nahi", "sab theek", "sab thik", "theek hai", "thik hai", "bilkul theek", "bilkul thik", "kuch nahi", "nahi hai",
     "कोई लक्षण नहीं", "लक्षण नहीं", "कोई परेशानी नहीं", "परेशानी नहीं", "कोई तकलीफ नहीं", "तकलीफ नहीं", "सब ठीक", "कुछ नहीं", "नहीं है", "सामान्य",
@@ -50,6 +51,7 @@
   ];
   var NEG_WORDS = ["nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही", "না", "নয়", "নেই", "નથી", "ના"];
   var UNKNOWN_WORDS = ["pata nahi", "maloom nahi", "not sure", "पता नहीं", "माहित नाही", "জানি না", "ખબર નથી"];
+  var PAST_WORDS = ["pehle", "pichli baar", "pichhle", "last time", "last visit", "earlier", "before", "previously", "पहले", "पिछली बार", "आधी", "আগে", "પહેલાં"];
   var NAME_STOP = {
     ko:1, ki:1, ka:1, ke:1, ne:1, hai:1, hain:1, he:1, "है":1, "हैं":1, "को":1, "की":1, "का":1, "के":1,
     pregnant:1, bp:1, "बीपी":1, "বিপি":1, "બીપી":1, garbhwati:1, "गर्भवती":1, ho:1, se:1, and:1, aur:1, "और":1, mahila:1, patient:1,
@@ -88,19 +90,26 @@
 
   function parseSymptoms(text) {
     var t = " " + norm(text).toLowerCase() + " ";
-    var out = [], neg = [], unk = [];
+    var out = [], neg = [], unk = [], past = [];
     Object.keys(SYMPTOMS).forEach(function (code) {
       var kws = SYMPTOMS[code];
       for (var k = 0; k < kws.length; k++) {
         var idx = t.indexOf(kws[k]);
         if (idx !== -1) {
           var tail = t.slice(idx + kws[k].length, idx + kws[k].length + 28);
-          var head = t.slice(Math.max(0, idx - 16), idx);
+          var head = t.slice(Math.max(0, idx - 22), idx);
           if (UNKNOWN_WORDS.some(function (u) { return tail.indexOf(u) !== -1 || head.indexOf(u) !== -1; })) {
             unk.push(code);
             break;
           }
-          if (!NEG_WORDS.some(function (n) { return tail.indexOf(n) !== -1; })) {
+          var isNeg = NEG_WORDS.some(function (n) { return tail.indexOf(n) !== -1; });
+          var isPast = PAST_WORDS.some(function (p) { return head.indexOf(p) !== -1; }) &&
+            (isNeg || /(ab nahi|aaj nahi|अभी नहीं|आज नहीं|no longer|not now)/.test(t.slice(idx)) || (tail.indexOf("tha") !== -1 && tail.indexOf("abhi") === -1));
+          if (isPast) {
+            past.push(code);
+            break;
+          }
+          if (!isNeg) {
             if (!(code === "headache" && out.indexOf("severe_headache") !== -1)) {
               out.push(code);
               break;
@@ -112,7 +121,7 @@
         }
       }
     });
-    return { present: out, negated: neg, unknown: unk };
+    return { present: out, negated: neg, unknown: unk, past: past };
   }
 
   function parseName(text) {

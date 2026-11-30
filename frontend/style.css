@@ -510,3 +510,36 @@ button, .btn, .chip, input, select { touch-action: manipulation; }
   #mic.rec { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }
+
+/* Source-linked evidence box & print-friendly referral summary */
+.evidence-box {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid #d7e3df;
+  border-radius: 10px;
+  background: #f8fbfa;
+}
+.evidence-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #0d5c4d;
+  font-size: 0.92rem;
+}
+.evidence-item {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #d7e3df;
+  word-break: break-word;
+}
+@media print {
+  #sidebar, #bottom-nav, .topbar, .quick-actions, .voice-box, #confirm-btns, #ref-controls, #refask, .btn {
+    display: none !important;
+  }
+  body, .main, .card, #refcard, #confirm {
+    margin: 0 !important;
+    padding: 8px !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+  }
+}

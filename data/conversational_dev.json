@@ -1,0 +1,45 @@
+{
+  "description": "Development multi-turn conversational dataset for ASHA Talk (synthetic data only).",
+  "cases": [
+    {
+      "id": "dev-1",
+      "description": "Standard 3-turn Hindi/Hinglish flow",
+      "turns": [
+        {"text": "Sunita saat mahine ki pregnant hai.", "expect_complete": false, "expect_next": "bp"},
+        {"text": "150 by 100.", "expect_complete": false, "expect_next": "symptoms"},
+        {"text": "Pairon mein sujan hai aur sir mein dard hai.", "expect_complete": true, "expect_symptoms": ["headache", "swelling"], "expect_status": "reported", "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "dev-2",
+      "description": "Co-mentioned symptoms during BP clarification",
+      "turns": [
+        {"text": "Rekha chhe mahine ki garbhwati hai.", "expect_complete": false, "expect_next": "bp"},
+        {"text": "BP 150 by 100 hai aur pairon mein sujan bhi hai.", "expect_complete": true, "expect_symptoms": ["swelling"], "expect_status": "reported", "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "dev-3",
+      "description": "Temporal historical symptom vs current absence",
+      "turns": [
+        {"text": "Meena 5 mahine BP 120/80, pichli baar sir dard tha, aaj nahi hai.", "expect_complete": true, "expect_symptoms": [], "expect_status": "none_confirmed", "expect_risk": "green"}
+      ]
+    },
+    {
+      "id": "dev-4",
+      "description": "Contextual correction removing an existing symptom",
+      "turns": [
+        {"text": "Kavita 7 mahine BP 150/100 sir mein dard aur sujan hai.", "expect_complete": true, "expect_symptoms": ["headache", "swelling"], "expect_risk": "red"},
+        {"text": "Sir dard nahi hai.", "expect_complete": true, "expect_symptoms": ["swelling"], "expect_risk": "red"}
+      ]
+    },
+    {
+      "id": "dev-5",
+      "description": "BP not taken still asks symptoms, answered with Not assessed",
+      "turns": [
+        {"text": "Kamla 4 mahine BP nahi liya.", "expect_complete": false, "expect_next": "symptoms"},
+        {"text": "Not assessed", "expect_complete": true, "expect_status": "unknown"}
+      ]
+    }
+  ]
+}
