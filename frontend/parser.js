@@ -18,9 +18,9 @@
     nau:9, nine:9, "नौ":9, "नऊ":9, "নয়":9, "নয়":9, "નવ":9
   };
   var SYMPTOMS = {
-    swelling: ["swelling", "sujan", "soojan", "sujhan", "pair phool", "सूजन", "सुजले", "सूज", "ফোলা", "পা ফোলা", "સોજો", "પગમાં સોજો"],
+    swelling: ["swelling", "sujan", "soojan", "sujhan", "pair phool", "सूजन", "सुजले", "सूज", "पायावर सूज", "পা ফুলেছে", "ফোলা", "পা ফোলা", "સોજો", "પગમાં સોજો", "પગ પર સોજો"],
     severe_headache: ["severe headache", "tez sar dard", "tez sir dard", "तेज़ सिर दर्द", "तीव्र डोकेदुखी", "প্রচণ্ড মাথাব্যথা", "ખૂબ માથાનો દુખાવો"],
-    headache: ["headache", "sar dard", "sir dard", "sar mein dard", "sir mein dard", "सिर दर्द", "सरदर्द", "डोकेदुखी", "মাথাব্যথা", "માથાનો દુખાવો"],
+    headache: ["headache", "sar dard", "sir dard", "sar mein dard", "sir mein dard", "सिर दर्द", "सर दर्द", "सरदर्द", "डोकेदुखी", "डोकं दुख", "माथं दुख", "মাথাব্যথা", "মাথা ধরেছে", "માથાનો દુખાવો", "માથું દુખે"],
     blurred_vision: ["dhundhla", "dhundhli", "blurred", "blurry", "धुंधला", "धुंधली", "धुसर", "ঝাপসা", "ઝાંખું"],
     bleeding: ["bleeding", "blood aa", "khoon aa", "khoon beh", "ब्लीडिंग", "खून आ", "रक्तस्त्राव", "রক্তপাত", "રક્તસ્ત્રાવ"],
     fever: ["bukhar", "fever", "बुखार", "ताप", "জ্বর", "તાવ"],
@@ -62,10 +62,28 @@
     return String(s || "").replace(/[०-९০-৯૦-૯]/g, function (c) { return DEV_MAP[c] || c; }).replace(/\s+/g, " ").trim();
   }
 
-  function parseBP(text) {
+  function wordsToBpDigits(text) {
     var t = norm(text).toLowerCase();
+    var map = [
+      [/(?:dedh\s+sau|डेढ़\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)/g, "150"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)/g, "150"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)/g, "140"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:tees|तीस|তিরিশ|ત્રીસ|thirty)/g, "130"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:bees|बीस|वीस|কুড়ি|વીસ|twenty)/g, "120"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:saath|साठ|ষাট|સાઠ|sixty)/g, "160"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:sattar|सत्तर|সত্তর|સિત્તેર|seventy)/g, "170"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:assi|अस्सी|আশি|એંસી|eighty)/g, "180"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(?:nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)/g, "190"],
+      [/(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)/g, "100"]
+    ];
+    map.forEach(function (pair) { t = t.replace(pair[0], pair[1]); });
+    return t;
+  }
+
+  function parseBP(text) {
+    var t = wordsToBpDigits(text);
     var readings = [], m;
-    var re = /(\d{2,3})\s*(?:\/|\bby\b|बाय|बै|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})/g;
+    var re = /(\d{2,3})\s*(?:\/|\bby\b|\bbata\b|बाय|बै|बटा|भागिले|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})/g;
     while ((m = re.exec(t)) !== null) {
       var after = t.slice(m.index + m[0].length, m.index + m[0].length + 12);
       if (/^\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી)/.test(after)) { continue; }

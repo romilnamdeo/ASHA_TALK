@@ -52,6 +52,8 @@
     speaking: false,
     failCount: 0,
     recObj: null,
+    recSessionId: 0,
+    hinglishLocale: "hi-IN",
     lastReadback: "",
     lastQuestion: "",
     lastRisk: null,
@@ -110,7 +112,11 @@
 
   function lang() { return ($("lang") && $("lang").value) || "hi-IN"; }
   function langKey() { return I18N ? I18N.keyFor(lang()) : "hi"; }
-  function speechLocale() { return I18N ? I18N.speechLocale(lang()) : "hi-IN"; }
+  function speechLocale() {
+    var l = lang();
+    if (l === "hinglish") { return S.hinglishLocale || "hi-IN"; }
+    return I18N ? I18N.speechLocale(l) : "hi-IN";
+  }
   function t(key, vars) { return I18N ? I18N.t(lang(), key, vars) : key; }
   function symName(code) { return I18N ? I18N.symLabel(lang(), code) : code; }
   function setStatus(txt) { if ($("status")) { $("status").textContent = txt; } }
@@ -258,6 +264,10 @@
     perm: "unknown",
     state: "idle",
     lastError: "none",
+    interim: "—",
+    finalTxt: "—",
+    normTxt: "—",
+    parserTxt: "—",
     logs: [],
     stream: null,
     audioCtx: null,
@@ -265,15 +275,22 @@
   };
 
   function updateMicDiagUI() {
+    if ($("diag-app-lang")) { $("diag-app-lang").textContent = lang(); }
     if ($("diag-sr")) {
       $("diag-sr").textContent = SR
         ? (window.SpeechRecognition ? "SpeechRecognition (available)" : "webkitSpeechRecognition (available)")
         : "Not supported in this browser";
     }
     if ($("diag-perm")) { $("diag-perm").textContent = DIAG.perm; }
-    if ($("diag-state")) { $("diag-state").textContent = DIAG.state + (S.speaking ? " (TTS speaking)" : ""); }
+    if ($("diag-state")) { $("diag-state").textContent = DIAG.state; }
     if ($("diag-locale")) { $("diag-locale").textContent = speechLocale(); }
     if ($("diag-err")) { $("diag-err").textContent = DIAG.lastError || "none"; }
+    if ($("diag-interim")) { $("diag-interim").textContent = DIAG.interim || "—"; }
+    if ($("diag-final")) { $("diag-final").textContent = DIAG.finalTxt || "—"; }
+    if ($("diag-norm")) { $("diag-norm").textContent = DIAG.normTxt || "—"; }
+    if ($("diag-field")) { $("diag-field").textContent = S.answering || S.mode || "idle"; }
+    if ($("diag-parser")) { $("diag-parser").textContent = DIAG.parserTxt || "—"; }
+    if ($("diag-tts")) { $("diag-tts").textContent = S.speaking ? "speaking" : "idle"; }
     if ($("diag-log")) {
       $("diag-log").textContent = DIAG.logs.length ? DIAG.logs.join("\n") : "No recognition events logged yet.";
     }
@@ -457,6 +474,19 @@
     return t("mic_unclear_status") + " [" + code + "]";
   }
 
+  function abortListening() {
+    S.recSessionId += 1;
+    if (S.recObj) {
+      try { S.recObj.abort(); } catch (e) {}
+      S.recObj = null;
+    }
+    S.listening = false;
+    DIAG.state = "idle";
+    if ($("mic")) { $("mic").classList.remove("rec"); }
+    if ($("btn-stop")) { $("btn-stop").hidden = true; }
+    updateMicDiagUI();
+  }
+
   function stopListening() {
     logMicEvent("stopListening", "user requested stop");
     if (S.recObj) {
@@ -464,12 +494,63 @@
     }
     S.listening = false;
     DIAG.state = "stopping";
-    $("mic").classList.remove("rec");
+    if ($("mic")) { $("mic").classList.remove("rec"); }
     if ($("btn-stop")) { $("btn-stop").hidden = true; }
     updateMicDiagUI();
   }
 
+  function testSpeechRecognitionDiag() {
+    var SRClass = window.SpeechRecognition || window.webkitSpeechRecognition || SR;
+    if (!SRClass) {
+      DIAG.lastError = "SpeechRecognition unavailable";
+      logMicEvent("diag_sr_unavailable", DIAG.lastError);
+      return;
+    }
+    abortListening();
+    var r = new SRClass();
+    r.lang = speechLocale();
+    r.continuous = false;
+    r.interimResults = true;
+    DIAG.state = "diag_listening";
+    DIAG.interim = "—";
+    DIAG.finalTxt = "—";
+    logMicEvent("diag_sr_start", "lang=" + r.lang);
+    r.onresult = function (e) {
+      var fin = "", intr = "";
+      for (var i = e.resultIndex; i < e.results.length; i++) {
+        var tr = e.results[i][0].transcript;
+        if (e.results[i].isFinal) { fin += tr + " "; }
+        else { intr += tr; }
+      }
+      if (intr) { DIAG.interim = intr.trim(); }
+      if (fin.trim()) {
+        DIAG.finalTxt = fin.trim();
+        if (typeof AshaLocalParser !== "undefined") {
+          var parsed = AshaLocalParser.parse(DIAG.finalTxt);
+          DIAG.normTxt = DIAG.finalTxt;
+          DIAG.parserTxt = JSON.stringify({ name: parsed.name, month: parsed.pregnancy_month, bp: parsed.bp_systolic ? parsed.bp_systolic + "/" + parsed.bp_diastolic : null, symptoms: parsed.symptoms });
+        }
+        try { r.stop(); } catch (ex) {}
+      }
+      updateMicDiagUI();
+    };
+    r.onerror = function (e) {
+      DIAG.lastError = (e && e.error) || "unknown";
+      DIAG.state = "error";
+      logMicEvent("diag_sr_error", DIAG.lastError);
+    };
+    r.onend = function () {
+      DIAG.state = "idle";
+      logMicEvent("diag_sr_end", "final=" + DIAG.finalTxt);
+    };
+    try { r.start(); } catch (e) {
+      DIAG.lastError = (e && e.message) || "start_exception";
+      logMicEvent("diag_sr_exception", DIAG.lastError);
+    }
+  }
+
   function listen(fromUser) {
+    var SRClass = window.SpeechRecognition || window.webkitSpeechRecognition || SR;
     if (typeof window !== "undefined" && window.isSecureContext === false && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
       DIAG.lastError = "insecure-context";
       logMicEvent("insecure_context", location.protocol);
@@ -478,7 +559,7 @@
       if ($("btn-retry")) { $("btn-retry").hidden = false; }
       return;
     }
-    if (!SR) {
+    if (!SRClass) {
       if ($("support")) { $("support").hidden = false; }
       DIAG.lastError = "SpeechRecognition unavailable";
       logMicEvent("unavailable", DIAG.lastError);
@@ -501,7 +582,8 @@
       S.autoBlocked = false;
     }
 
-    var r = new SR();
+    var sid = ++S.recSessionId;
+    var r = new SRClass();
     S.recObj = r;
     r.lang = speechLocale();
     r.continuous = false;
@@ -510,9 +592,10 @@
     S.listening = true;
     DIAG.state = "starting";
     DIAG.lastError = "none";
-    logMicEvent("start_call", "lang=" + r.lang);
+    DIAG.interim = "—";
+    logMicEvent("start_call", "sid=" + sid + " lang=" + r.lang);
 
-    $("mic").classList.add("rec");
+    if ($("mic")) { $("mic").classList.add("rec"); }
     if ($("btn-stop")) { $("btn-stop").hidden = false; }
     if ($("btn-retry")) { $("btn-retry").hidden = true; }
     setVoiceState("listening", t("listening_status"));
@@ -520,51 +603,66 @@
 
     var finalTranscript = "";
     var lastInterim = "";
-    var got = false;
+    var submitted = false;
     var hadError = false;
 
     r.onstart = function () {
+      if (sid !== S.recSessionId) { return; }
       DIAG.state = "listening (onstart)";
       logMicEvent("onstart", "lang=" + r.lang);
     };
     r.onaudiostart = function () {
+      if (sid !== S.recSessionId) { return; }
       DIAG.state = "capturing audio";
       logMicEvent("onaudiostart", "microphone audio capture started");
     };
     r.onspeechstart = function () {
+      if (sid !== S.recSessionId) { return; }
       DIAG.state = "speech detected";
       logMicEvent("onspeechstart", "speech detected");
     };
     r.onresult = function (e) {
+      if (sid !== S.recSessionId || submitted) { return; }
       var interim = "";
+      var finChunk = "";
       for (var i = e.resultIndex; i < e.results.length; i++) {
         var tr = e.results[i][0].transcript;
-        if (e.results[i].isFinal) { finalTranscript += tr + " "; }
+        if (e.results[i].isFinal) { finChunk += tr + " "; }
         else { interim += tr; }
       }
+      if (finChunk) { finalTranscript += finChunk; }
       if (interim) { lastInterim = interim; }
+      DIAG.interim = interim ? interim.trim() : "—";
       var preview = (finalTranscript + interim).trim();
       if (preview) {
         if ($("transcript-box")) { $("transcript-box").hidden = false; }
-        $("said").textContent = preview;
+        if ($("said")) { $("said").textContent = preview; }
       }
       logMicEvent("onresult", (finalTranscript.trim() ? "FINAL=" + finalTranscript.trim() : "INTERIM=" + interim));
       if (finalTranscript.trim()) {
-        got = true;
+        submitted = true;
         S.failCount = 0;
-        handle(finalTranscript.trim());
+        S.listening = false;
+        DIAG.finalTxt = finalTranscript.trim();
+        if ($("mic")) { $("mic").classList.remove("rec"); }
+        try { r.stop(); } catch (ex) {}
+        handle(finalTranscript.trim(), "voice");
+      } else {
+        updateMicDiagUI();
       }
     };
     r.onerror = function (e) {
+      if (sid !== S.recSessionId) { return; }
       hadError = true;
       S.listening = false;
       S.speaking = false;
+      S.recObj = null;
       var code = (e && e.error) || "unknown";
       DIAG.state = "error";
       DIAG.lastError = code;
       logMicEvent("onerror", code + (e && e.message ? " (" + e.message + ")" : ""));
       S.failCount += 1;
-      $("mic").classList.remove("rec");
+      if ($("mic")) { $("mic").classList.remove("rec"); }
       if ($("btn-stop")) { $("btn-stop").hidden = true; }
       if ($("btn-retry")) { $("btn-retry").hidden = false; }
 
@@ -577,32 +675,41 @@
           $("mic-perm-pill").textContent = t("mic_denied");
         }
         setStatus(formatMicError(code));
-        $("typed").focus();
+        if ($("typed")) { $("typed").focus(); }
+      } else if ((code === "no-speech" || code === "aborted") && S.mode !== "idle") {
+        // Preserve active clarification/confirmation state cleanly on transient no-speech
+        if (S.mode === "confirm") { setVoiceState("confirm", t("confirm_status")); }
+        else if (S.mode === "clarify") { setVoiceState("missing", t("clarify_status")); }
+        setStatus(formatMicError(code));
+        if ($("btn-retry")) { $("btn-retry").hidden = false; }
       } else {
         var msg = formatMicError(code);
         setVoiceState("error", msg);
         setStatus(S.failCount >= 2 ? t("mic_twice_status") + " [" + code + "]" : msg);
-        if (S.failCount >= 2) { $("typed").focus(); }
+        if (S.failCount >= 2 && $("typed")) { $("typed").focus(); }
       }
       updateMicDiagUI();
     };
     r.onend = function () {
+      if (sid !== S.recSessionId) { return; }
       S.listening = false;
+      S.recObj = null;
       DIAG.state = "idle";
-      logMicEvent("onend", "got=" + got + " hadError=" + hadError);
-      $("mic").classList.remove("rec");
+      logMicEvent("onend", "submitted=" + submitted + " hadError=" + hadError);
+      if ($("mic")) { $("mic").classList.remove("rec"); }
       if ($("btn-stop")) { $("btn-stop").hidden = true; }
 
       var fallbackText = (finalTranscript || lastInterim || "").trim();
-      if (!got && fallbackText) {
-        got = true;
+      if (!submitted && fallbackText) {
+        submitted = true;
         S.failCount = 0;
+        DIAG.finalTxt = fallbackText;
         logMicEvent("promote_interim", fallbackText);
-        handle(fallbackText);
+        handle(fallbackText, "voice");
         return;
       }
 
-      if (!got && !hadError) {
+      if (!submitted && !hadError) {
         S.failCount += 1;
         if (S.mode === "confirm") { setVoiceState("confirm", t("confirm_status")); }
         else if (S.mode === "clarify") { setVoiceState("missing", t("clarify_status")); }
@@ -611,17 +718,19 @@
           setStatus(S.failCount >= 2 ? t("mic_twice_status") : t("mic_unclear_status"));
         }
         if ($("btn-retry")) { $("btn-retry").hidden = false; }
-        if (S.failCount >= 2) { $("typed").focus(); }
+        if (S.failCount >= 2 && $("typed")) { $("typed").focus(); }
       }
+      updateMicDiagUI();
     };
     try {
       r.start();
     } catch (e) {
       S.listening = false;
+      S.recObj = null;
       DIAG.state = "start_exception";
       DIAG.lastError = (e && e.message) || "start() threw exception";
       logMicEvent("start_exception", DIAG.lastError);
-      $("mic").classList.remove("rec");
+      if ($("mic")) { $("mic").classList.remove("rec"); }
       if ($("btn-stop")) { $("btn-stop").hidden = true; }
       setVoiceState("error", formatMicError("start-failed"));
       setStatus(formatMicError("start-failed"));
@@ -728,12 +837,14 @@
   }
 
   /* ---------- conversation & extraction ---------- */
-  function handle(text) {
+  function handle(text, inputMode) {
     text = (text || "").trim();
     if (!text) { return; }
+    S.lastInputMode = inputMode || "voice";
+    DIAG.normTxt = text;
     resetIdleTimer();
     if ($("transcript-box")) { $("transcript-box").hidden = false; }
-    $("said").textContent = text;
+    if ($("said")) { $("said").textContent = text; }
     if ($("btn-retry")) { $("btn-retry").hidden = true; }
 
     var cmd = CMD ? CMD.parseCommand(text) : null;
@@ -851,6 +962,8 @@
     }
     S.draft = rec;
     S.source = "offline browser parser";
+    DIAG.parserTxt = "offline: " + (rec.name || "—") + ", BP " + (rec.bp_systolic || "—") + "/" + (rec.bp_diastolic || "—");
+    updateMicDiagUI();
     if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(rec); }
     renderFields(rec, []);
 
@@ -896,7 +1009,7 @@
   }
 
   function process(text, answering) {
-    api("/api/process", { text: text, language: speechLocale(), draft: S.draft, answering: answering }).then(
+    api("/api/process", { text: text, language: speechLocale(), draft: S.draft, answering: answering, input_mode: S.lastInputMode || "voice" }).then(
       function (r) {
         if (!r.ok) {
           setVoiceState("error", t("err_process_fail"));
@@ -906,6 +1019,11 @@
         S.draft = d.record;
         S.source = d.source;
         S.lastNotes = d.notes || [];
+        DIAG.parserTxt = (d.source || "parser") + ": " + (d.record.name || "—") +
+          (d.record.pregnancy_month != null ? (" · m" + d.record.pregnancy_month) : "") +
+          (d.record.bp_systolic != null ? (" · BP " + d.record.bp_systolic + "/" + d.record.bp_diastolic) : "") +
+          (d.record.symptoms && d.record.symptoms.length ? (" · " + d.record.symptoms.join(",")) : "");
+        updateMicDiagUI();
         if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(S.draft); }
         renderFields(d.record, S.lastNotes);
         renderDuplicates(d.duplicate_patients || []);
@@ -1142,7 +1260,7 @@
   }
 
   function discardVisit() {
-    stopListening();
+    abortListening();
     try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
     S.speaking = false;
     finish();
@@ -1616,11 +1734,20 @@
       }
     });
 
-    if ($("lang")) { $("lang").addEventListener("change", applyI18n); }
+    if ($("lang")) { $("lang").addEventListener("change", function () { abortListening(); applyI18n(); updateMicDiagUI(); }); }
     if ($("s-lang")) {
       $("s-lang").addEventListener("change", function () {
         if ($("lang")) { $("lang").value = $("s-lang").value; }
+        abortListening();
         applyI18n();
+        updateMicDiagUI();
+      });
+    }
+    if ($("hinglish-sr-locale")) {
+      $("hinglish-sr-locale").addEventListener("change", function () {
+        S.hinglishLocale = $("hinglish-sr-locale").value || "hi-IN";
+        abortListening();
+        updateMicDiagUI();
       });
     }
     if ($("s-auto-listen") && $("auto")) {
@@ -1638,7 +1765,31 @@
     if ($("btn-retry")) { $("btn-retry").onclick = function () { listen(true); }; }
     if ($("btn-speak-answer")) { $("btn-speak-answer").onclick = function () { listen(true); }; }
     if ($("btn-diag-mic")) { $("btn-diag-mic").onclick = startMicDiag; }
+    if ($("btn-diag-sr-test")) { $("btn-diag-sr-test").onclick = testSpeechRecognitionDiag; }
     if ($("btn-diag-stop")) { $("btn-diag-stop").onclick = stopMicDiag; }
+    if ($("btn-edit-transcript") && $("transcript-edit-row") && $("transcript-edit-input")) {
+      $("btn-edit-transcript").onclick = function () {
+        $("transcript-edit-row").hidden = !$("transcript-edit-row").hidden;
+        if (!$("transcript-edit-row").hidden) {
+          $("transcript-edit-input").value = ($("said") && $("said").textContent !== "—") ? $("said").textContent : "";
+          $("transcript-edit-input").focus();
+        }
+      };
+    }
+    if ($("btn-submit-transcript") && $("transcript-edit-input")) {
+      $("btn-submit-transcript").onclick = function () {
+        var v = $("transcript-edit-input").value.trim();
+        if (!v) { return; }
+        $("transcript-edit-row").hidden = true;
+        handle(v, "transcript_corrected");
+      };
+    }
+    if ($("btn-repeat-transcript")) {
+      $("btn-repeat-transcript").onclick = function () {
+        if ($("transcript-edit-row")) { $("transcript-edit-row").hidden = true; }
+        listen(true);
+      };
+    }
     if ($("btn-repeat-q")) {
       $("btn-repeat-q").onclick = function () { if (S.lastQuestion) { speak(S.lastQuestion); } };
     }
@@ -1656,7 +1807,7 @@
     }
     if ($("btn-next-visit")) { $("btn-next-visit").onclick = discardVisit; }
 
-    $("go").onclick = function () { var v = $("typed").value; $("typed").value = ""; handle(v); };
+    $("go").onclick = function () { var v = $("typed").value; $("typed").value = ""; handle(v, "typed"); };
     $("typed").addEventListener("keydown", function (e) { if (e.key === "Enter") { $("go").onclick(); } });
 
     $("yes").onclick = save;
@@ -2462,6 +2613,6 @@
     }
   }
 
-  window.__asha = { S: S, handle: handle, offlineProcess: offlineProcess, save: save, esc: esc, applyI18n: applyI18n, CONV_STATES: CONV_STATES };
+  window.__asha = { S: S, handle: handle, listen: listen, abortListening: abortListening, DIAG: DIAG, offlineProcess: offlineProcess, save: save, esc: esc, applyI18n: applyI18n, CONV_STATES: CONV_STATES };
   init();
 })();

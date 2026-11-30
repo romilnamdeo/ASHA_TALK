@@ -52,8 +52,8 @@ NAME_STOP = {
 SYMPTOMS = {
     "swelling": [
         "swelling", "sujan", "soojan", "sujhan", "pair phool", "pairon mein sujan",
-        "सूजन", "सुजले", "सूज", "पाय सुज", "पैर फूल",
-        "ফোলা", "পা ফোলা", "পা ফুলে", "સોજો", "પગમાં સોજો", "પગ સુજે",
+        "सूजन", "सुजले", "सूज", "पाय सुज", "पायावर सूज", "पैर फूल",
+        "ফোলা", "পা ফোলা", "পা ফুলে", "পা ফুলেছে", "સોજો", "પગમાં સોજો", "પગ પર સોજો", "પગ સુજે",
     ],
     "severe_headache": [
         "severe headache", "tez sar dard", "tez sir dard", "bahut sar dard", "bahut sir dard",
@@ -63,7 +63,7 @@ SYMPTOMS = {
     "headache": [
         "headache", "sar dard", "sir dard", "sar mein dard", "sir mein dard", "sar me dard",
         "sir me dard", "सिर दर्द", "सरदर्द", "सर दर्द", "सिर में दर्द", "सर में दर्द", "sardard",
-        "डोकेदुखी", "डोकं दुख", "মাথাব্যথা", "মাথা ব্যথা", "মাথা ধর", "માથાનો દુખાવો", "માથું દુખે",
+        "डोकेदुखी", "डोकं दुख", "डोके दुखत", "माथं दुख", "মাথাব্যথা", "মাথা ব্যথা", "মাথা ধর", "মাথা ধরেছে", "માથાનો દુખાવો", "માથું દુખે",
     ],
     "blurred_vision": [
         "dhundhla", "dhundhli", "blurred", "blurry", "धुंधला", "धुंधली", "dhundh",
@@ -122,16 +122,17 @@ def _words_to_bp_digits(text):
     """Convert common spoken English/Hindi/Marathi/Bengali/Gujarati BP phrases into digits."""
     t = _norm(text).lower()
     hundreds_map = [
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)\b", "150"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)\b", "140"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(tees|तीस|তিরিশ|ત્રીસ|thirty)\b", "130"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(bees|बीस|वीस|কুড়ি|વીસ|twenty)\b", "120"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(das|दस|दहा|দশ|દસ|ten)\b", "110"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(saath|साठ|ষাট|સાઠ|sixty)\b", "160"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(sattar|सत्तर|সত্তর|સિત્તેર|seventy)\b", "170"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(assi|अस्सी|আশি|એંસી|eighty)\b", "180"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)\b", "190"),
-        (r"\b(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)\b", "100"),
+        (r"(?:dedh\s+sau|डेढ़\s+सौ|didshe|दीडशे|dersho|দেড়শ|দেড়শো|dodhso|દોઢસો|દોઢ\s+સો)", "150"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(pachas|पचास|pannas|पन्नास|পঞ্চাশ|પચાસ|fifty)", "150"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(chalis|chaalis|चालीस|चाळीस|চল্লিশ|ચાલીસ|forty|fourty)", "140"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(tees|तीस|তিরিশ|ત્રીસ|thirty)", "130"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(bees|बीस|वीस|কুড়ি|વીસ|twenty)", "120"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(das|दस|दहा|দশ|દસ|ten)", "110"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(saath|साठ|ষাট|સાઠ|sixty)", "160"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(sattar|सत्तर|সত্তর|સિત્તેર|seventy)", "170"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(assi|अस्सी|আশি|એંસી|eighty)", "180"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|একশো|એક\s+સો)\s+(nabbe|नब्बे|navvad|नव्वद|নব্বই|નેવું|ninety)", "190"),
+        (r"(?:ek\s+sau|एक\s+सौ|one\s+hundred|ekashe|एकशे|sau|सौ|shambhar|शंभर|একশো|એક\s+સો|સો)", "100"),
     ]
     for pat, rep in hundreds_map:
         t = re.sub(pat, rep, t)
@@ -145,7 +146,7 @@ def parse_bp(text):
     """Return (all readings, last reading). A reading is (sys, dia)."""
     t = _words_to_bp_digits(text)
     readings = []
-    pat = r"(\d{2,3})\s*(?:/|\bby\b|बाय|बै|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})"
+    pat = r"(\d{2,3})\s*(?:/|\bby\b|\bbata\b|बाय|बै|बटा|भागिले|বাই|ઓવર|બાય|\bupon\b|\bover\b|-)\s*(\d{2,3})"
     for m in re.finditer(pat, t):
         after = t[m.end(): m.end() + 14]
         if re.match(r"\s*(nahi|nahin|no\b|नहीं|नही|नाही|না|નથી)", after):

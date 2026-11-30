@@ -29,3 +29,19 @@
 6. **Offline Documentation & Demo Session Isolation**:
    - Enable Airplane Mode → reload `/` → type `"Sita 6 months BP 120/80"` → verify offline symptom question appears → tap `No Symptoms` → save to IndexedDB → disable Airplane Mode → verify automatic sync.
    - Open an Incognito tab on Chrome and tap **Explore Demo** → verify patients/visits/preferences created in the first demo tab do **not** appear in the second demo session.
+
+## 6-Language Spoken Voice Test Matrix (Status: PENDING PHYSICAL USER TEST)
+
+For each language below, select the language in the top selector, tap the microphone button (or **Test Speech Recognition** inside collapsible **Voice Diagnostics**), and speak the turns in sequence:
+
+| Language (`speechLocale`) | Turn 1 (Patient + Month) | Turn 2 (BP) | Turn 3 (Symptoms) | Expected State & Fields |
+| :--- | :--- | :--- | :--- | :--- |
+| **English (`en-IN`)** | `"Sunita is 7 months pregnant"` | `"150 by 100"` | `"Swelling in feet and headache"` | `Sunita`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+| **Hindi (`hi-IN`)** | `"सुनीता सात महीने की गर्भवती है"` | `"150 बटा 100"` (or `"डेढ़ सौ बाय सौ"`) | `"पैरों में सूजन और सिर दर्द है"` | `सुनीता`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+| **Hinglish (`hi-IN` / `en-IN` toggle)** | `"Sunita saat mahine ki pregnant hai"` | `"150 by 100"` | `"Pairon mein sujan aur sir dard"` | `Sunita`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+| **Marathi (`mr-IN`)** | `"सुनीता सात महिन्यांची गरोदर आहे"` | `"दीडशे बाय शंभर"` (or `"150 भागिले 100"`) | `"पायावर सूज आणि डोकं दुखतंय"` | `सुनीता`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+| **Bengali (`bn-IN`)** | `"সুনীতা সাত মাসের গর্ভবতী"` | `"দেড়শ বাই একশো"` (or `"১৫০ বাই ১০০"`) | `"পা ফুলেছে এবং মাথাব্যথা"` | `সুনীতা`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+| **Gujarati (`gu-IN`)** | `"સુનીતા સાત મહિનાની સગર્ભા છે"` | `"દોઢસો બાય સો"` (or `"૧૫૦ બાય ૧૦૦"`) | `"પગમાં સોજો અને માથું દુખે છે"` | `સુનીતા`, `7`, `150/100`, `swelling`, `headache` → `confirm` (RED) |
+
+- **Transcript Edit & Repeat Check:** After any spoken turn, tap `✏️ Edit` in the transcript box, modify the text, submit, and verify the updated transcript re-parses cleanly; tap `🎙️ Repeat` and verify a fresh `SpeechRecognition` session starts.
+- **No-Speech Recovery Check:** During an active clarification question (e.g., asking for BP), stay silent until `no-speech` fires → verify `clarify` state and active question remain intact (`ERROR_RECOVERY` does **not** overwrite the question).

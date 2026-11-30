@@ -246,6 +246,125 @@ async function main() {
     const savedVis = await cdp.evalJS(`(${visHelper})(['saved-actions','btn-next-visit','refcard','confirm-btns','clarify-actions','btn-stop','btn-pause','btn-cancel-visit','btn-retry'])`);
     ok('COMPLETED state: Start Next Visit & Referral visible; confirm/clarify/mic-session buttons hidden',
       savedVis['saved-actions'] !== 'none' && savedVis.refcard !== 'none' && savedVis['confirm-btns'] === 'none' && savedVis['btn-stop'] === 'none' && savedVis['btn-pause'] === 'none' && savedVis['btn-cancel-visit'] === 'none');
+
+    // SPEECH RECOGNITION LIFECYCLE AUDIT (Mocked SpeechRecognition)
+    await cdp.evalJS("document.getElementById('btn-next-visit').click();");
+    await sleep(250);
+    const srAudit = await cdp.evalJS(`(function(){
+      var instances = [];
+      var handled = [];
+      var origHandle = window.__asha.handle;
+      window.SpeechRecognition = function() {
+        var inst = {
+          lang: '', interimResults: false, continuous: false, maxAlternatives: 1,
+          aborted: false, stopped: false,
+          start: function(){ instances.push(this); if(this.onstart) this.onstart(); },
+          stop: function(){ this.stopped = true; if(this.onend) this.onend(); },
+          abort: function(){ this.aborted = true; if(this.onend) this.onend(); }
+        };
+        return inst;
+      };
+      window.webkitSpeechRecognition = window.SpeechRecognition;
+
+      // 1. Check all 6 locales + Hinglish en-IN toggle
+      var locales = {};
+      ['en-IN','hi-IN','hinglish','mr-IN','bn-IN','gu-IN'].forEach(function(code){
+        var sel = document.getElementById('lang');
+        sel.value = code;
+        sel.dispatchEvent(new Event('change'));
+        window.__asha.listen(true);
+        locales[code] = instances[instances.length - 1].lang;
+        window.__asha.abortListening();
+      });
+      document.getElementById('lang').value = 'hinglish';
+      document.getElementById('lang').dispatchEvent(new Event('change'));
+      var hSel = document.getElementById('hinglish-sr-locale');
+      var hinglishToggleOk = false;
+      if (hSel) {
+        hSel.value = 'en-IN';
+        hSel.dispatchEvent(new Event('change'));
+        window.__asha.listen(true);
+        hinglishToggleOk = instances[instances.length - 1].lang === 'en-IN';
+        window.__asha.abortListening();
+        hSel.value = 'hi-IN';
+        hSel.dispatchEvent(new Event('change'));
+      }
+
+      // 2. Single submission on multi-chunk isFinal & stale-session guard
+      document.getElementById('lang').value = 'en-IN';
+      document.getElementById('lang').dispatchEvent(new Event('change'));
+      window.__asha.listen(true);
+      var r1 = instances[instances.length - 1];
+      var fakeEv = { resultIndex: 0, results: [
+        Object.assign([{ transcript: 'Sunita 7 months' }], { isFinal: true }),
+        Object.assign([{ transcript: 'BP 120 by 80' }], { isFinal: true })
+      ] };
+      fakeEv.results.length = 2;
+      r1.onresult(fakeEv);
+      var stoppedOnFinal = r1.stopped === true;
+      // Stale result after abortListening should not throw or overwrite
+      window.__asha.listen(true);
+      var r2 = instances[instances.length - 1];
+      window.__asha.abortListening();
+      var abortedOnClear = r2.aborted === true;
+
+      // 3. Interim promotion on onend
+      window.__asha.listen(true);
+      var r3 = instances[instances.length - 1];
+      r3.onresult({ resultIndex: 0, results: [ Object.assign([{ transcript: 'interim test' }], { isFinal: false }) ] });
+      var interimCaptured = (document.getElementById('diag-interim').textContent || '').indexOf('interim test') !== -1;
+      r3.onend();
+
+      // 4. Transcript edit button visibility & voice-diag-details collapsed by default
+      var diagCollapsed = !document.getElementById('voice-diag-details').open;
+      var editBtnExists = !!document.getElementById('btn-edit-transcript');
+      var srTestBtnExists = !!document.getElementById('btn-diag-sr-test');
+
+      return {
+        locales: locales,
+        hinglishToggleOk: hinglishToggleOk,
+        stoppedOnFinal: stoppedOnFinal,
+        abortedOnClear: abortedOnClear,
+        interimCaptured: interimCaptured,
+        diagCollapsed: diagCollapsed,
+        editBtnExists: editBtnExists,
+        srTestBtnExists: srTestBtnExists
+      };
+    })()`);
+    ok('SpeechRecognition sets exact 6-language locales',
+      srAudit.locales['en-IN'] === 'en-IN' && srAudit.locales['hi-IN'] === 'hi-IN' &&
+      srAudit.locales.hinglish === 'hi-IN' && srAudit.locales['mr-IN'] === 'mr-IN' &&
+      srAudit.locales['bn-IN'] === 'bn-IN' && srAudit.locales['gu-IN'] === 'gu-IN');
+    ok('Hinglish SpeechRecognition locale toggle switches to en-IN', srAudit.hinglishToggleOk);
+    ok('SpeechRecognition stops immediately on isFinal & aborts stale sessions', srAudit.stoppedOnFinal && srAudit.abortedOnClear);
+    ok('SpeechRecognition captures interim transcript & keeps Voice Diagnostics collapsed by default',
+      srAudit.interimCaptured && srAudit.diagCollapsed && srAudit.editBtnExists && srAudit.srTestBtnExists);
+
+    // 5. no-speech during active clarify preserves clarify state (no ERROR_RECOVERY overwrite)
+    await cdp.evalJS("window.__asha.handle('Meena 6 months pregnant');");
+    await sleep(450);
+    const noSpeechAudit = await cdp.evalJS(`(function(){
+      var lastInst = null;
+      window.SpeechRecognition = function() {
+        lastInst = {
+          lang: '', interimResults: false, continuous: false, maxAlternatives: 1,
+          start: function(){ if(this.onstart) this.onstart(); },
+          stop: function(){ if(this.onend) this.onend(); },
+          abort: function(){ if(this.onend) this.onend(); }
+        };
+        return lastInst;
+      };
+      window.webkitSpeechRecognition = window.SpeechRecognition;
+      window.__asha.listen(true);
+      lastInst.onerror({ error: 'no-speech' });
+      return {
+        mode: window.__asha.S.mode,
+        answering: window.__asha.S.answering,
+        errText: document.getElementById('diag-err').textContent
+      };
+    })()`);
+    ok('no-speech during active clarify preserves clarify state and answering field',
+      noSpeechAudit.mode === 'clarify' && noSpeechAudit.answering === 'bp');
   } finally {
     if (cdp) cdp.close();
     chrome.kill('SIGKILL');

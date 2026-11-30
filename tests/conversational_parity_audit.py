@@ -102,6 +102,46 @@ def run_online_offline_parity():
            f"Parity symptoms ({py_rec['symptoms']}) for '{txt[:38]}'")
 
 
+def run_six_lang_spoken_normalization():
+    # Dev cases (6 languages spoken BP & symptoms)
+    dev_cases = [
+        ("Sunita 7 months pregnant, BP 150 by 100, headache", 150, 100, ["headache"]),
+        ("सुनीता 7 महीने, बीपी 150 बटा 100, सूजन है", 150, 100, ["swelling"]),
+        ("Sunita saat mahine, BP dedh sau by sau, pairon mein sujan", 150, 100, ["swelling"]),
+        ("सुनीता सात महिने, दीडशे बाय शंभर, पायावर सूज आणि डोकं दुखतंय", 150, 100, ["swelling", "headache"]),
+        ("সুনীতা ৭ মাস, দেড়শ বাই একশো, পা ফুলেছে এবং মাথাব্যথা", 150, 100, ["swelling", "headache"]),
+        ("સુનીતા ૭ મહિના, દોઢસો બાય સો, પગમાં સોજો અને માથું દુખે છે", 150, 100, ["swelling", "headache"]),
+    ]
+    # Held-out cases (unseen combinations)
+    heldout_cases = [
+        ("बीपी एक सौ पचास बटा सौ, सर दर्द", 150, 100, ["headache"]),
+        ("BP 140 bata 90, chakkar aa rahe hain", 140, 90, ["dizziness"]),
+        ("बीपी 150 भागिले 100, माथं दुखतंय", 150, 100, ["headache"]),
+        ("বিপি ১৫০ বাই ১০০, মাথা ধরেছে", 150, 100, ["headache"]),
+        ("બીપી ૧૫૦ બાય ૧૦૦, પગ પર સોજો", 150, 100, ["swelling"]),
+    ]
+    js_path = os.path.join(ROOT, "frontend", "parser.js").replace("\\", "\\\\")
+    all_cases = [("dev", c) for c in dev_cases] + [("heldout", c) for c in heldout_cases]
+    node_script = (
+        f"require('{js_path}');"
+        "const P = global.AshaLocalParser;"
+        f"const texts = {json.dumps([c[1][0] for c in all_cases])};"
+        "console.log(JSON.stringify(texts.map(t => P.parse(t))));"
+    )
+    out = subprocess.check_output(["node", "-e", node_script], text=True)
+    js_recs = json.loads(out)
+    for (split, (txt, exp_sys, exp_dia, exp_syms)), js_rec in zip(all_cases, js_recs):
+        py_rec = vp.parse_visit(txt)
+        ok(py_rec.get("bp_systolic") == exp_sys and py_rec.get("bp_diastolic") == exp_dia,
+           f"[{split}] Py BP {exp_sys}/{exp_dia} for '{txt[:35]}' -> {py_rec.get('bp_systolic')}/{py_rec.get('bp_diastolic')}")
+        ok(js_rec.get("bp_systolic") == exp_sys and js_rec.get("bp_diastolic") == exp_dia,
+           f"[{split}] JS BP {exp_sys}/{exp_dia} for '{txt[:35]}' -> {js_rec.get('bp_systolic')}/{js_rec.get('bp_diastolic')}")
+        ok(all(s in py_rec.get("symptoms", []) for s in exp_syms),
+           f"[{split}] Py symptoms {exp_syms} in {py_rec.get('symptoms')} for '{txt[:35]}'")
+        ok(all(s in js_rec.get("symptoms", []) for s in exp_syms),
+           f"[{split}] JS symptoms {exp_syms} in {js_rec.get('symptoms')} for '{txt[:35]}'")
+
+
 def main():
     db.init()
     print("=== Conversational Dev Dataset ===")
@@ -112,6 +152,8 @@ def main():
     run_evidence_check()
     print("\n=== Online vs Offline Parity ===")
     run_online_offline_parity()
+    print("\n=== 6-Language Spoken Normalization (Dev + Held-Out) ===")
+    run_six_lang_spoken_normalization()
     print(f"\nCONVERSATIONAL PARITY AUDIT: {PASSED} passed, {FAILED} failed")
     sys.exit(1 if FAILED else 0)
 

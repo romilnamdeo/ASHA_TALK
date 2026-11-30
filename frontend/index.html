@@ -181,7 +181,17 @@
             </div>
 
             <div id="transcript-box" class="transcript" hidden>
-              <b data-i18n="transcript_label">You said:</b> <span id="said" class="muted">—</span>
+              <div class="row" style="margin:0;gap:6px">
+                <div><b data-i18n="transcript_label">You said:</b> <span id="said" class="muted">—</span></div>
+                <div class="row row-start" style="margin:0;gap:6px">
+                  <button id="btn-edit-transcript" type="button" class="btn btn-sm btn-outline" data-i18n="btn_edit_transcript">✏️ Edit</button>
+                  <button id="btn-repeat-transcript" type="button" class="btn btn-sm btn-outline" data-i18n="btn_repeat_transcript">🔁 Repeat</button>
+                </div>
+              </div>
+              <div id="transcript-edit-row" class="row input-row" style="margin-top:8px" hidden>
+                <input id="transcript-edit-input" aria-label="Correct recognized transcript">
+                <button id="btn-submit-transcript" type="button" class="btn btn-sm" data-i18n="btn_submit">Go</button>
+              </div>
             </div>
 
             <div id="question" class="question" role="status" aria-live="polite" hidden></div>
@@ -531,20 +541,37 @@
           </div>
 
           <div class="card" id="mic-diag-card">
-            <h3>🎙️ Microphone &amp; Speech Diagnostic</h3>
-            <div id="mic-diag-status" class="stack">
-              <div class="frow"><span>SpeechRecognition API</span><b id="diag-sr">—</b></div>
-              <div class="frow"><span>Microphone Permission</span><b id="diag-perm">—</b></div>
-              <div class="frow"><span>Recognition State</span><b id="diag-state">idle</b></div>
-              <div class="frow"><span>Active Speech Locale</span><b id="diag-locale">—</b></div>
-              <div class="frow"><span>Latest Error</span><b id="diag-err">none</b></div>
-              <div class="frow"><span>Audio Input Level</span><progress id="diag-level" max="100" value="0" style="width:160px;height:18px"></progress></div>
-            </div>
-            <div class="row row-start" style="margin-top:10px">
-              <button id="btn-diag-mic" class="btn btn-sm">🎙️ Test Microphone &amp; Audio Level</button>
-              <button id="btn-diag-stop" class="btn btn-sm btn-outline" hidden>⏹ Stop Mic Test</button>
-            </div>
-            <pre id="diag-log" class="pre small-note" style="max-height:150px;overflow-y:auto">No recognition events logged yet.</pre>
+            <details id="voice-diag-details" class="collapsible-box" style="margin-top:0">
+              <summary>🎙️ Voice &amp; Speech Diagnostics</summary>
+              <div id="mic-diag-status" class="stack" style="margin-top:10px">
+                <div class="frow"><span>Application Language</span><b id="diag-app-lang">—</b></div>
+                <div class="frow"><span>Active Recognition Locale</span><b id="diag-locale">—</b></div>
+                <div class="frow"><span>Hinglish Recognition Mode</span>
+                  <select id="hinglish-sr-locale" aria-label="Hinglish recognition locale" style="max-width:170px;min-height:36px">
+                    <option value="hi-IN">hi-IN (Default)</option>
+                    <option value="en-IN">en-IN (Alternative)</option>
+                  </select>
+                </div>
+                <div class="frow"><span>SpeechRecognition API</span><b id="diag-sr">—</b></div>
+                <div class="frow"><span>Microphone Permission</span><b id="diag-perm">—</b></div>
+                <div class="frow"><span>Recognition Session</span><b id="diag-state">idle</b></div>
+                <div class="frow"><span>Latest Error</span><b id="diag-err">none</b></div>
+                <div class="frow"><span>Interim Transcript</span><b id="diag-interim">—</b></div>
+                <div class="frow"><span>Final Transcript</span><b id="diag-final">—</b></div>
+                <div class="frow"><span>Normalized Transcript</span><b id="diag-norm">—</b></div>
+                <div class="frow"><span>Requested Field</span><b id="diag-field">—</b></div>
+                <div class="frow"><span>Parser Result</span><b id="diag-parser">—</b></div>
+                <div class="frow"><span>Speech Synthesis</span><b id="diag-tts">idle</b></div>
+                <div class="frow"><span>Active Speech Provider</span><b id="diag-provider">Browser Web Speech API</b></div>
+                <div class="frow"><span>Audio Input Level</span><progress id="diag-level" max="100" value="0" style="width:160px;height:18px"></progress></div>
+              </div>
+              <div class="row row-start" style="margin-top:10px">
+                <button id="btn-diag-mic" class="btn btn-sm" type="button">🎙️ Test Microphone &amp; Audio</button>
+                <button id="btn-diag-sr-test" class="btn btn-sm btn-outline" type="button">🗣️ Test Speech Recognition</button>
+                <button id="btn-diag-stop" class="btn btn-sm btn-outline" type="button" hidden>⏹ Stop Mic Test</button>
+              </div>
+              <pre id="diag-log" class="pre small-note" style="max-height:150px;overflow-y:auto">No recognition events logged yet.</pre>
+            </details>
           </div>
 
           <div class="card" id="system-status-card">
