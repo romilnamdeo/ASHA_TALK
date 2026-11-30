@@ -135,8 +135,12 @@ async function main() {
     ok('Switching to Marathi preserves unsaved draft', draftName === 'Sunita Devi', draftName);
     ok('Switching to Marathi updates clarification question', qMr.includes('बीपी'), qMr);
 
-    // Provide BP -> Confirmation state (3 primary actions)
+    // Provide BP -> Symptom Clarification state -> Answer No Symptoms -> Confirmation state (3 primary actions)
     await cdp.evalJS("window.__asha.handle('BP 150 by 100 hai.');");
+    await sleep(500);
+    const symClarifyVisible = await cdp.evalJS("window.__asha.S.answering === 'symptoms' && !document.getElementById('btn-no-symptoms').hidden && !document.getElementById('btn-sym-unknown').hidden");
+    ok('Symptom clarification shows No Symptoms and Not Assessed buttons', symClarifyVisible === true);
+    await cdp.evalJS("window.__asha.handle('koi lakshan nahi');");
     await sleep(500);
     const confirmBtns = await cdp.evalJS("!document.getElementById('confirm-btns').hidden && document.querySelectorAll('#confirm-btns button').length === 3");
     ok('Confirmation state shows exactly 3 primary actions', confirmBtns === true);

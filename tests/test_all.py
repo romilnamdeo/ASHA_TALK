@@ -194,7 +194,7 @@ class API(unittest.TestCase):
         self.call("/api/demo/reset", {})
         self.call("/api/patients", {"name": "Sunita", "village": "Rampur"})
         self.call("/api/patients", {"name": "Sunita", "village": "Sitapur"})
-        _, p = self.call("/api/process", {"text": "Sunita 5 mahine BP 120/80"})
+        _, p = self.call("/api/process", {"text": "Sunita 5 mahine BP 120/80, koi lakshan nahi"})
         self.assertEqual(len(p["duplicate_patients"]), 2)
 
         # Idempotent client_id sync
@@ -234,7 +234,7 @@ class API(unittest.TestCase):
         self.assertIn("Geeta (demo)", names("today_visits"))
         self.assertIn("Rekha (demo)", names("urgent"))
         self.assertEqual(sum(1 for x in d["completed"] if x["name"] == "Radha (demo)"), 1)
-        _, p = self.call("/api/process", {"text": "Meena (demo) 4 mahine BP 110/70"})
+        _, p = self.call("/api/process", {"text": "Meena (demo) 4 mahine BP 110/70, sab theek hai"})
         self.call("/api/visits", {"record": p["record"]})
         _, d = self.call("/api/dashboard")
         self.assertNotIn("Meena (demo)", [x["name"] for x in d["overdue"]])

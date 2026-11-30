@@ -29,8 +29,25 @@
     severe_abdominal_pain: ["pet mein dard", "pet me dard", "pet dard", "abdominal pain", "पेट में दर्द", "पोटात दुख", "পেটে ব্যথা", "પેટમાં દુખાવો"],
     water_break: ["paani nikal", "pani nikal", "paani toot", "water break", "पानी निकल", "पाणी गेले", "জল ভাঙা", "પાણી નીકળ"],
     breathlessness: ["saans phool", "saans fool", "breathless", "सांस फूल", "साँस फूल", "दम लाग", "শ্বাসকষ্ট", "શ્વાસ ચઢ"],
-    pallor: ["peela", "peeli", "pale", "pallor", "पीला", "पीली", "फिकट", "ফ্যাকাশে", "ફીક્કું"]
+    pallor: ["peela", "peeli", "pale", "pallor", "पीला", "पीली", "फिकट", "ফ্যাকাশে", "ફીક્કું"],
+    vomiting: ["vomit", "vomiting", "ulti", "ultiyan", "उल्टी", "उलटियां", "उलट्या", "বমি", "ઉલટી"],
+    dizziness: ["chakkar", "chakar", "dizzy", "dizziness", "चक्कर", "भोवळ", "মাথা ঘোরা", "ચક્કર"]
   };
+  var NONE_SYMPTOM_PHRASES = [
+    "no symptom", "no symptoms", "none", "nothing", "normal", "all good", "all fine", "feeling fine",
+    "koi lakshan nahi", "lakshan nahi", "koi pareshani nahi", "pareshani nahi", "koi takleef nahi", "takleef nahi",
+    "koi dikat nahi", "koi dikkat nahi", "sab theek", "sab thik", "theek hai", "thik hai", "bilkul theek", "bilkul thik", "kuch nahi", "nahi hai",
+    "कोई लक्षण नहीं", "लक्षण नहीं", "कोई परेशानी नहीं", "परेशानी नहीं", "कोई तकलीफ नहीं", "तकलीफ नहीं", "सब ठीक", "कुछ नहीं", "नहीं है", "सामान्य",
+    "कोणतेही लक्षण नाही", "लक्षणे नाहीत", "काही त्रास नाही", "त्रास नाही", "सर्व ठीक", "काही नाही",
+    "কোনো লক্ষণ নেই", "কোন লক্ষণ নেই", "লক্ষণ নেই", "কোনো সমস্যা নেই", "সব ঠিক", "কিছু নেই",
+    "કોઈ લક્ષણ નથી", "લક્ષણ નથી", "કોઈ તકલીફ નથી", "બધું બરાબર", "કંઈ નથી"
+  ];
+  var NOT_ASSESSED_PHRASES = [
+    "not assessed", "not asked", "not checked", "unknown", "dont know", "don't know",
+    "pata nahi", "maloom nahi", "jaancha nahi", "check nahi kiya", "poochha nahi",
+    "पता नहीं", "मालूम नहीं", "जांचा नहीं", "नहीं जांचा", "चेक नहीं किया",
+    "माहित नाही", "तपासले नाही", "জানি না", "পরীক্ষা করা হয়নি", "ખબર નથી", "તપાસ્યું નથી"
+  ];
   var NEG_WORDS = ["nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही", "না", "নয়", "নেই", "નથી", "ના"];
   var UNKNOWN_WORDS = ["pata nahi", "maloom nahi", "not sure", "पता नहीं", "माहित नाही", "জানি না", "ખબર નથી"];
   var NAME_STOP = {
@@ -151,11 +168,30 @@
     return "unknown";
   }
 
+  function detectSymptomStatus(text, present, negated, isSymptomAnswer) {
+    if (present && present.length) { return "reported"; }
+    var low = " " + norm(text).toLowerCase().replace(/[।.,!?'"";:()\-]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+    if (NOT_ASSESSED_PHRASES.some(function (p) { return low.indexOf(" " + p + " ") !== -1; })) {
+      return "unknown";
+    }
+    if (NONE_SYMPTOM_PHRASES.some(function (p) { return low.indexOf(" " + p + " ") !== -1; })) {
+      return "none_confirmed";
+    }
+    if (isSymptomAnswer && (low.trim() === "no" || low.trim() === "nahi" || low.trim() === "nahin" || low.trim() === "नहीं" || low.trim() === "नाही" || low.trim() === "না" || low.trim() === "નથી" || low.trim() === "ના")) {
+      return "none_confirmed";
+    }
+    if (negated && negated.length) {
+      return isSymptomAnswer ? "none_confirmed" : "not_asked";
+    }
+    return "not_asked";
+  }
+
   root.AshaLocalParser = {
     parse: function (text) {
       var bp = parseBP(text);
       var notTaken = /(?:nahi liya|not taken|not measured|yaad nahi|नहीं लिया|नाही घेतला|मोजले नाही|मोजला नाही|মাপা হয়নি|માપ્યું નથી)/i.test(norm(text));
       var syObj = parseSymptoms(text);
+      var symStatus = detectSymptomStatus(text, syObj.present, syObj.negated, false);
       return {
         name: parseName(text),
         pregnancy_month: parseMonth(text),
@@ -165,8 +201,45 @@
         symptoms: syObj.present,
         negated_symptoms: syObj.negated,
         unknown_symptoms: syObj.unknown,
-        uncertain_fields: syObj.unknown
+        uncertain_fields: syObj.unknown,
+        symptom_status: symStatus,
+        other_symptoms: null
       };
+    },
+    parseAnswer: function (field, text) {
+      var patch = {};
+      if (field === "name") {
+        patch.name = parseName(text) || norm(text) || null;
+      } else if (field === "pregnancy_month" || field === "month_invalid") {
+        var m = parseMonth(text);
+        if (m == null) {
+          var num = norm(text).match(/\b(\d{1,2})\b/);
+          if (num) { m = parseInt(num[1], 10); }
+        }
+        patch.pregnancy_month = m;
+      } else if (field === "bp" || field === "bp_invalid") {
+        if (/(?:nahi liya|not taken|not measured|yaad nahi|नहीं लिया|नाही घेतला|मोजले नाही|मोजला नाही|মাপা হয়নি|માપ્યું નથી)/i.test(norm(text))) {
+          patch.bp_not_taken = true;
+        } else {
+          var bp = parseBP(text);
+          if (bp) { patch.bp_systolic = bp[0]; patch.bp_diastolic = bp[1]; }
+        }
+      } else if (field === "symptoms") {
+        var syObj = parseSymptoms(text);
+        var st = detectSymptomStatus(text, syObj.present, syObj.negated, true);
+        if (syObj.present.length) {
+          patch.symptoms = syObj.present;
+          patch.symptom_status = "reported";
+        } else if (st === "none_confirmed" || st === "unknown") {
+          patch.symptom_status = st;
+        } else if (norm(text)) {
+          patch.other_symptoms = norm(text);
+          patch.symptom_status = "reported";
+        }
+        if (syObj.negated.length) { patch.negated_symptoms = syObj.negated; }
+        if (syObj.unknown.length) { patch.unknown_symptoms = syObj.unknown; }
+      }
+      return patch;
     },
     checkRisk: checkRisk,
     classifyConfirmation: classifyConfirmation

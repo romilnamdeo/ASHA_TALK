@@ -41,7 +41,8 @@ def main():
             "pregnancy_month": 4,
             "bp_systolic": 118,
             "bp_diastolic": 76,
-            "symptoms": []
+            "symptoms": [],
+            "symptom_status": "none_confirmed"
         },
         "raw_text": f"{marker_name} 4 mahine BP 118/76"
     })

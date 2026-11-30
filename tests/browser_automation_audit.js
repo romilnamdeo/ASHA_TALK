@@ -194,7 +194,7 @@ async function main() {
     const cacheDetails = await cdp.evaluate(`
       (async () => {
         const keys = await caches.keys();
-        const activeKey = keys.find(k => k === 'asha-talk-shell-v10') || keys.find(k => k.startsWith('asha-talk-shell-'));
+        const activeKey = keys.find(k => k === 'asha-talk-shell-v11') || keys.find(k => k.startsWith('asha-talk-shell-'));
         if (!activeKey) return { hasCache: false, keys, urls: [] };
         const cache = await caches.open(activeKey);
         const reqs = await cache.keys();
@@ -203,7 +203,7 @@ async function main() {
       })()
     `);
 
-    ok('Cache "asha-talk-shell-v10" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v10' && !cacheDetails.keys.includes('asha-talk-shell-v1') && !cacheDetails.keys.includes('asha-talk-shell-v2') && !cacheDetails.keys.includes('asha-talk-shell-v3') && !cacheDetails.keys.includes('asha-talk-shell-v4') && !cacheDetails.keys.includes('asha-talk-shell-v5') && !cacheDetails.keys.includes('asha-talk-shell-v6') && !cacheDetails.keys.includes('asha-talk-shell-v7') && !cacheDetails.keys.includes('asha-talk-shell-v8') && !cacheDetails.keys.includes('asha-talk-shell-v9'));
+    ok('Cache "asha-talk-shell-v11" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v11' && !cacheDetails.keys.includes('asha-talk-shell-v1') && !cacheDetails.keys.includes('asha-talk-shell-v2') && !cacheDetails.keys.includes('asha-talk-shell-v3') && !cacheDetails.keys.includes('asha-talk-shell-v4') && !cacheDetails.keys.includes('asha-talk-shell-v5') && !cacheDetails.keys.includes('asha-talk-shell-v6') && !cacheDetails.keys.includes('asha-talk-shell-v7') && !cacheDetails.keys.includes('asha-talk-shell-v8') && !cacheDetails.keys.includes('asha-talk-shell-v9') && !cacheDetails.keys.includes('asha-talk-shell-v10'));
     ok('Cache contains /index.html', cacheDetails.urls.includes('/index.html'));
     ok('Cache contains /style.css', cacheDetails.urls.includes('/style.css'));
     ok('Cache contains /i18n.js', cacheDetails.urls.includes('/i18n.js'));
@@ -485,7 +485,7 @@ async function main() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             client_id: '${offlineClientId}',
-            record: { name: 'Sunita Devi', pregnancy_month: 7, bp_systolic: 150, bp_diastolic: 100 }
+            record: { name: 'Sunita Devi', pregnancy_month: 7, bp_systolic: 150, bp_diastolic: 100, symptoms: ['swelling'] }
           })
         });
         const data = await r.json();

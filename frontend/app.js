@@ -804,14 +804,66 @@
       setStatus(t("offline_queued_status"));
       return;
     }
-    var rec = AshaLocalParser.parse(text);
+    var rec = S.draft ? Object.assign({}, S.draft) : {};
+    var patch = (S.mode === "clarify" && S.answering && AshaLocalParser.parseAnswer)
+      ? AshaLocalParser.parseAnswer(S.answering, text)
+      : AshaLocalParser.parse(text);
+    Object.keys(patch).forEach(function (k) {
+      var v = patch[k];
+      if (k === "symptoms" && Array.isArray(v)) {
+        var merged = (rec.symptoms || []).slice();
+        v.forEach(function (s) { if (merged.indexOf(s) === -1) { merged.push(s); } });
+        rec.symptoms = merged;
+        if (merged.length) { rec.symptom_status = "reported"; }
+      } else if (k === "symptom_status") {
+        if (v && v !== "not_asked") { rec.symptom_status = v; }
+        else if (!rec.symptom_status) { rec.symptom_status = "not_asked"; }
+      } else if (k === "other_symptoms" && v) {
+        rec.other_symptoms = rec.other_symptoms ? (rec.other_symptoms + "; " + v) : v;
+        rec.symptom_status = "reported";
+      } else if (v !== null && v !== undefined && !(Array.isArray(v) && !v.length)) {
+        rec[k] = v;
+      }
+    });
+    if (!rec.symptom_status) {
+      rec.symptom_status = ((rec.symptoms && rec.symptoms.length) || rec.other_symptoms) ? "reported" : "not_asked";
+    }
     S.draft = rec;
     S.source = "offline browser parser";
     if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(rec); }
     renderFields(rec, []);
+
+    var missingField = null;
+    if (!rec.name) { missingField = "name"; }
+    else if (rec.pregnancy_month == null) { missingField = "pregnancy_month"; }
+    else if (!rec.bp_not_taken && (rec.bp_systolic == null || rec.bp_diastolic == null)) { missingField = "bp"; }
+    else if (rec.symptom_status === "not_asked") { missingField = "symptoms"; }
+
+    if (missingField) {
+      S.mode = "clarify";
+      S.answering = missingField;
+      $("confirm").hidden = false;
+      $("confirm-btns").hidden = true;
+      $("banner").hidden = true;
+      if ($("saved-actions")) { $("saved-actions").hidden = true; }
+      if ($("clarify-actions")) { $("clarify-actions").hidden = false; }
+      if ($("btn-not-measured")) { $("btn-not-measured").hidden = missingField !== "bp"; }
+      if ($("btn-no-symptoms")) { $("btn-no-symptoms").hidden = missingField !== "symptoms"; }
+      if ($("btn-sym-unknown")) { $("btn-sym-unknown").hidden = missingField !== "symptoms"; }
+      var qKey = missingField === "symptoms" ? "q_symptoms" : (missingField === "bp" ? "q_bp" : (missingField === "pregnancy_month" ? "q_month" : "q_name"));
+      var qTxt = t(qKey);
+      if (qTxt === qKey) { qTxt = missingField === "symptoms" ? "Is the patient experiencing any symptoms?" : ("Please provide " + missingField); }
+      showQuestion(qTxt);
+      setVoiceState("missing", t("clarify_status"));
+      setStatus(t("clarify_status"));
+      ask(qTxt);
+      return;
+    }
+
     var risk = AshaLocalParser.checkRisk(rec);
     S.lastRisk = risk;
     S.mode = "confirm";
+    S.answering = null;
     $("confirm").hidden = false;
     $("confirm-btns").hidden = false;
     if ($("clarify-actions")) { $("clarify-actions").hidden = true; }
@@ -850,6 +902,8 @@
           if ($("saved-followup")) { $("saved-followup").hidden = true; }
           if ($("clarify-actions")) { $("clarify-actions").hidden = false; }
           if ($("btn-not-measured")) { $("btn-not-measured").hidden = S.answering !== "bp"; }
+          if ($("btn-no-symptoms")) { $("btn-no-symptoms").hidden = S.answering !== "symptoms"; }
+          if ($("btn-sym-unknown")) { $("btn-sym-unknown").hidden = S.answering !== "symptoms"; }
           var qTxt = pickLocalized(d.next_question);
           showQuestion(qTxt);
           setVoiceState("missing", t("clarify_status"));
@@ -913,7 +967,13 @@
   }
 
   function renderFields(rec, notes) {
-    var sy = (rec.symptoms || []).map(function (s) { return symName(s); }).join(", ") || t("none_recorded");
+    var syParts = (rec.symptoms || []).map(function (s) { return symName(s); });
+    if (rec.other_symptoms) { syParts.push(rec.other_symptoms); }
+    var sy = syParts.length
+      ? syParts.join(", ")
+      : (rec.symptom_status === "unknown"
+        ? t("sym_not_assessed")
+        : (rec.symptom_status === "none_confirmed" ? t("sym_none_confirmed") : t("none_recorded")));
     var bpTxt = rec.bp_not_taken ? t("not_taken") : (rec.bp_systolic ? rec.bp_systolic + "/" + rec.bp_diastolic + " mmHg" : "—");
     var moTxt = rec.pregnancy_month != null ? t("months_unit", { n: rec.pregnancy_month }) : "—";
     var rows = [
@@ -1511,6 +1571,12 @@
     if ($("btn-not-measured")) {
       $("btn-not-measured").onclick = function () { handle("BP not taken"); };
     }
+    if ($("btn-no-symptoms")) {
+      $("btn-no-symptoms").onclick = function () { handle("No symptoms"); };
+    }
+    if ($("btn-sym-unknown")) {
+      $("btn-sym-unknown").onclick = function () { handle("Not assessed"); };
+    }
     if ($("btn-next-visit")) { $("btn-next-visit").onclick = discardVisit; }
 
     $("go").onclick = function () { var v = $("typed").value; $("typed").value = ""; handle(v); };
@@ -1985,6 +2051,6 @@
     }
   }
 
-  window.__asha = { S: S, handle: handle, save: save, esc: esc, applyI18n: applyI18n, CONV_STATES: CONV_STATES };
+  window.__asha = { S: S, handle: handle, offlineProcess: offlineProcess, save: save, esc: esc, applyI18n: applyI18n, CONV_STATES: CONV_STATES };
   init();
 })();

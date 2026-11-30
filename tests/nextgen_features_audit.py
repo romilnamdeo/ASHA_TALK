@@ -337,6 +337,54 @@ def main():
         if orig_tg is None: os.environ.pop("TELEGRAM_BOT_TOKEN", None)
         else: os.environ["TELEGRAM_BOT_TOKEN"] = orig_tg
 
+    # --- 10. Multi-Turn Symptom Collection & Clarification Workflow ---
+    st_s1, s1 = req("POST", "/api/process", {"text": "Sunita saat mahine ki pregnant hai."})
+    check(st_s1 == 200 and not s1.get("complete") and s1.get("next_question", {}).get("field") == "bp", "Turn 1 asks for BP")
+
+    st_s2, s2 = req("POST", "/api/process", {"text": "150 by 100.", "draft": s1["record"], "answering": "bp"})
+    nq = s2.get("next_question", {})
+    check(st_s2 == 200 and not s2.get("complete") and nq.get("field") == "symptoms", "Turn 2 asks for symptoms after BP (never skips)")
+    check(nq.get("hi") == "क्या मरीज को कोई लक्षण या परेशानी है?" and nq.get("en") == "Is the patient experiencing any symptoms?", "Symptom question localized in Hindi & English")
+    check(all(nq.get(k) for k in ("hinglish", "mr", "bn", "gu")), "Symptom question localized in Hinglish, Marathi, Bengali, Gujarati")
+
+    st_s3, s3 = req("POST", "/api/process", {"text": "Pairon mein sujan hai aur sir mein dard hai.", "draft": s2["record"], "answering": "symptoms"})
+    rec_s3 = s3.get("record", {})
+    check(st_s3 == 200 and s3.get("complete") is True, "Turn 3 completes after symptoms reported")
+    check("swelling" in rec_s3.get("symptoms", []) and "headache" in rec_s3.get("symptoms", []), f"Both swelling & headache extracted: {rec_s3.get('symptoms')}")
+    check(rec_s3.get("symptom_status") == "reported" and s3.get("risk", {}).get("level") == "red", "Symptom status reported and RED risk triggered")
+    check("सूजन" in s3.get("readback_hi", "") and "सिर दर्द" in s3.get("readback_hi", ""), "Hindi readback includes both symptoms")
+    check("swelling" in s3.get("readback_en", "") and "headache" in s3.get("readback_en", ""), "English readback includes both symptoms")
+
+    st_svs, svs = req("POST", "/api/visits", {"client_id": "sym-flow-" + str(os.getpid()), "record": rec_s3, "raw_text": "Sunita flow", "language": "hi-IN", "source": "voice"})
+    check(st_svs == 200 and svs.get("referral_suggested") is True, "Multi-turn Sunita visit saved with RED referral_suggested")
+    st_rfs, rfs = req("POST", "/api/referrals", {"visit_id": svs["visit_id"]})
+    check(st_rfs == 200 and "swelling" in rfs.get("message", "").lower(), "Referral message includes reported symptoms")
+
+    # No symptoms confirmed
+    _, sn = req("POST", "/api/process", {"text": "Koi lakshan nahi", "draft": s2["record"], "answering": "symptoms"})
+    check(sn.get("complete") is True and sn.get("record", {}).get("symptom_status") == "none_confirmed" and sn.get("risk", {}).get("level") == "yellow", "No symptoms confirmed -> none_confirmed & yellow risk for 150/100")
+
+    # Not assessed
+    _, su = req("POST", "/api/process", {"text": "Not assessed", "draft": s2["record"], "answering": "symptoms"})
+    check(su.get("complete") is True and su.get("record", {}).get("symptom_status") == "unknown" and "not assessed" in su.get("readback_en", ""), "Not assessed -> symptom_status=unknown & readback states not assessed")
+
+    # Negation + positive symptom
+    _, sneg = req("POST", "/api/process", {"text": "Sir mein dard nahi hai, lekin pairon mein sujan hai", "draft": s2["record"], "answering": "symptoms"})
+    neg_parsed = visit_parser.parse_answer("symptoms", "Sir mein dard nahi hai, lekin pairon mein sujan hai")
+    check("swelling" in sneg["record"]["symptoms"] and "headache" not in sneg["record"]["symptoms"] and "headache" in neg_parsed.get("negated_symptoms", []), "Negated headache excluded while swelling kept")
+
+    # Free-text other_symptoms
+    _, soth = req("POST", "/api/process", {"text": "weakness and leg cramps", "draft": s2["record"], "answering": "symptoms"})
+    check(soth.get("complete") is True and soth["record"].get("symptom_status") == "reported" and "weakness and leg cramps" in (soth["record"].get("other_symptoms") or ""), "Free-text other_symptoms captured")
+
+    # Vomiting & dizziness
+    _, svd = req("POST", "/api/process", {"text": "ulti aur chakkar aa rahe hain", "draft": s2["record"], "answering": "symptoms"})
+    check("vomiting" in svd["record"]["symptoms"] and "dizziness" in svd["record"]["symptoms"], "Vomiting and dizziness extracted")
+
+    # BP not taken still asks for symptoms
+    _, sbpn = req("POST", "/api/process", {"text": "Kamla, 6 mahine, BP nahi liya"})
+    check(not sbpn.get("complete") and sbpn.get("next_question", {}).get("field") == "symptoms", "BP not taken still asks for symptoms before completion")
+
     print(f"\nNEXT-GEN AUDIT SUMMARY: {PASSED} passed, {FAILED} failed")
     sys.exit(1 if FAILED else 0)
 

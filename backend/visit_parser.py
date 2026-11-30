@@ -93,7 +93,21 @@ SYMPTOMS = {
         "दम लाग", "শ্বাসকষ্ট", "দম ফোলা", "શ્વાસ ચઢ", "શ્વાસ ફૂલ",
     ],
     "pallor": ["peela", "peeli", "pale", "pallor", "पीला", "पीली", "फिकट", "ফ্যাকাশে", "ફીક્કું", "પીળાશ"],
+    "vomiting": ["vomiting", "vomit", "ulti", "ultiyan", "उल्टी", "उल्टियाँ", "ओकारी", "বমি", "ઊલટી"],
+    "dizziness": ["dizziness", "dizzy", "chakkar", "चक्कर", "गरगर", "মাথা ঘোরা", "ચક્કર"],
 }
+NONE_SYMPTOM_PHRASES = (
+    "no symptom", "no symptoms", "none", "nothing", "all normal", "sab theek", "sab thik",
+    "koi lakshan nahi", "koi takleef nahi", "koi dikkat nahi", "koi pareshani nahi",
+    "koi samasya nahi", "normal", "कोई लक्षण नहीं", "कोई परेशानी नहीं", "कोई दिक्कत नहीं",
+    "सब ठीक", "काही त्रास नाही", "सर्व ठीक", "कोणतीही लक्षणे नाहीत",
+    "কোনো লক্ষণ নেই", "কোনো সমস্যা নেই", "সব ঠিক", "કોઈ લક્ષણ નથી", "કોઈ તકલીફ નથી", "બધું બરાબર",
+)
+NOT_ASSESSED_PHRASES = (
+    "not assessed", "not asked", "unknown", "pata nahi", "maloom nahi", "yaad nahi",
+    "jaanch nahi", "check nahi", "पता नहीं", "मालूम नहीं", "जांच नहीं",
+    "माहित नाही", "तपासले नाही", "জানি না", "পরীক্ষা হয়নি", "ખબર નથી", "તપાસ્યું નથી",
+)
 NEG_WORDS = ("nahi", "nahin", "no ", "नहीं", "नही", "not ", "नाही", "না", "নয়", "নেই", "નથી", "ના")
 UNKNOWN_WORDS = ("pata nahi", "maloom nahi", "not sure", "don't know", "dont know", "पता नहीं", "माहित नाही", "जानी ना", "জানি না", "ખબર નથી")
 PAST_WORDS = ("pehle", "earlier", "before", "previously", "पहले", "आधी", "আগে", "પહેલાં")
@@ -261,6 +275,23 @@ def parse_extra(text):
     return iron, tt
 
 
+def detect_symptom_status(text, present=None, negated=None, unknown=None, answering_symptoms=False, other_symptoms=None):
+    t = _norm(text).lower()
+    if present or other_symptoms:
+        return "reported"
+    if any(p in t for p in NOT_ASSESSED_PHRASES) or unknown:
+        return "unknown"
+    if any(p in t for p in NONE_SYMPTOM_PHRASES):
+        return "none_confirmed"
+    if negated:
+        return "none_confirmed"
+    if answering_symptoms:
+        cls = classify_confirmation(text)
+        if cls == "no":
+            return "none_confirmed"
+    return "not_asked"
+
+
 def parse_visit(text):
     readings, bp = parse_bp(text)
     partial_bp = parse_partial_bp(text) if not bp else {}
@@ -270,6 +301,7 @@ def parse_visit(text):
     name = parse_name(text)
     bp_skipped = is_bp_not_taken(text)
     present, negated, unknown, past = parse_symptoms_detailed(text)
+    sym_status = detect_symptom_status(text, present=present, negated=negated, unknown=unknown)
 
     missing = []
     if not name:
@@ -278,6 +310,8 @@ def parse_visit(text):
         missing.append("pregnancy_month")
     if not bp and not bp_skipped:
         missing.append("bp")
+    if sym_status == "not_asked":
+        missing.append("symptoms")
 
     uncertain = list(unknown)
     if cands:
@@ -291,6 +325,7 @@ def parse_visit(text):
         "bp_diastolic": bp[1] if bp else partial_bp.get("bp_diastolic"),
         "bp_not_taken": bp_skipped,
         "symptoms": present,
+        "symptom_status": sym_status,
         "negated_symptoms": negated,
         "unknown_symptoms": unknown,
         "past_symptoms": past,
@@ -313,12 +348,26 @@ def parse_answer(field, text):
     """Targeted parse for a clarification answer (also captures any co-mentioned symptoms/address)."""
     t = _norm(text)
     out = {}
-    present, _, _, _ = parse_symptoms_detailed(t)
+    present, negated, unknown, past = parse_symptoms_detailed(t)
     if present:
         out["symptoms"] = present
+        out["symptom_status"] = "reported"
+    if negated:
+        out["negated_symptoms"] = negated
+    if unknown:
+        out["unknown_symptoms"] = unknown
     addr = parse_address(t)
     if addr:
         out["address"] = addr
+    if field == "symptoms":
+        st = detect_symptom_status(t, present=present, negated=negated, unknown=unknown, answering_symptoms=True)
+        if st == "not_asked" and len(t) >= 2:
+            # Preserve unrecognized free-text symptom observation
+            out["other_symptoms"] = t
+            out["symptom_status"] = "reported"
+        else:
+            out["symptom_status"] = st
+        return out
     if field == "name":
         words = [w for w in re.split(r"[\s,।.]+", t) if w and w.lower() not in NEG_START | NAME_STOP]
         if words:

@@ -43,7 +43,11 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } c
   ok(spoken.some(s => s.includes("बीपी कितना")), "question was spoken aloud");
 
   A.handle("150 by 100"); await sleep(400);
-  ok(A.S.mode === "confirm", "answer -> confirm mode with read-back");
+  ok(A.S.mode === "clarify" && A.S.answering === "symptoms", "answer BP -> clarify mode asks for symptoms");
+  ok(spoken.some(s => s.includes("लक्षण") || s.includes("symptoms")), "symptom question was spoken aloud");
+
+  A.handle("nahi"); await sleep(400);
+  ok(A.S.mode === "confirm", "no symptoms -> confirm mode with read-back");
   ok(spoken.some(s => s.includes("सही है?")), "read-back was spoken");
   ok(els.banner.className.includes("yellow"), "banner is yellow for BP 150/100");
 
@@ -57,6 +61,14 @@ const ok = (c, m) => { if (!c) { console.error("FAIL:", m); process.exit(1); } c
   A.handle("haan"); await sleep(800);
   ok(els.refmsg.textContent.includes("Poonam") && els.refstatus.textContent.includes("Telegram key not set"), "referral preview built, Telegram preview-only status shown");
   ok(A.esc("<img onerror=x>") === "&lt;img onerror=x&gt;", "esc() escapes HTML");
+
+  // Offline multi-turn symptom clarification test
+  A.S.draft = null; A.S.mode = "idle"; A.S.answering = null;
+  A.offlineProcess("Sita 6 months BP 120/80");
+  ok(A.S.mode === "clarify" && A.S.answering === "symptoms", "offline mode asks for symptoms when not_asked");
+  ok(!els["btn-no-symptoms"].hidden && !els["btn-sym-unknown"].hidden, "offline symptom clarification shows No Symptoms and Not Assessed buttons");
+  A.offlineProcess("No symptoms");
+  ok(A.S.mode === "confirm" && A.S.draft.symptom_status === "none_confirmed", "offline mode completes after No symptoms");
 
   console.log("FRONTEND FLOW OK");
   process.exit(0);

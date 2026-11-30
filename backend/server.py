@@ -132,6 +132,14 @@ QUESTIONS = {
         "১ থেকে ৯ মাসের মধ্যে বলুন।",
         "૧ થી ૯ મહિનાની વચ્ચે કહો.",
     ),
+    "symptoms": (
+        "क्या मरीज को कोई लक्षण या परेशानी है?",
+        "Is the patient experiencing any symptoms?",
+        "Mareez ko koi lakshan ya takleef hai?",
+        "रुग्णाला काही लक्षणे किंवा त्रास आहे का?",
+        "রোগীর কি কোনো লক্ষণ বা সমস্যা আছে?",
+        "શું દર્દીને કોઈ લક્ષણો કે તકલીફ છે?",
+    ),
 }
 
 FIELDS = (
@@ -142,6 +150,8 @@ FIELDS = (
     "bp_diastolic",
     "bp_not_taken",
     "symptoms",
+    "symptom_status",
+    "other_symptoms",
     "iron_tablets",
     "tt_injection",
     "address",
@@ -151,7 +161,7 @@ FIELDS = (
 
 
 def empty():
-    return {k: None for k in FIELDS} | {"symptoms": [], "uncertain_fields": [], "bp_not_taken": False, "address": {}}
+    return {k: None for k in FIELDS} | {"symptoms": [], "symptom_status": "not_asked", "uncertain_fields": [], "bp_not_taken": False, "address": {}}
 
 
 def merge(base, new, union_symptoms=True):
@@ -162,6 +172,13 @@ def merge(base, new, union_symptoms=True):
             out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
         elif k == "uncertain_fields":
             out[k] = sorted(set(base.get(k) or []) | set(v or [])) if union_symptoms else list(v or [])
+        elif k == "symptom_status":
+            if out.get("symptoms") or out.get("other_symptoms") or v == "reported":
+                out[k] = "reported"
+            elif v and v != "not_asked":
+                out[k] = v
+            elif not out.get(k):
+                out[k] = "not_asked"
         elif k == "address":
             merged_addr = dict(base.get("address") or {})
             for ak, av in (v or {}).items():
@@ -201,21 +218,37 @@ def validate(rec, allow_missing_bp=False):
     if not 1 <= m <= 9:
         rec["pregnancy_month"] = None
         return "month_invalid"
-    if rec.get("bp_not_taken") and allow_missing_bp:
-        return None
-    s, d = rec.get("bp_systolic"), rec.get("bp_diastolic")
-    if s is None or d is None:
-        if rec.get("bp_not_taken"):
-            return None
-        return "bp"
-    if not (60 <= s <= 260 and 30 <= d <= 160 and d < s):
-        rec["bp_systolic"] = rec["bp_diastolic"] = None
-        return "bp_invalid"
+    if not rec.get("bp_not_taken"):
+        s, d = rec.get("bp_systolic"), rec.get("bp_diastolic")
+        if s is None or d is None:
+            return "bp"
+        if not (60 <= s <= 260 and 30 <= d <= 160 and d < s):
+            rec["bp_systolic"] = rec["bp_diastolic"] = None
+            return "bp_invalid"
+    elif not allow_missing_bp:
+        s, d = rec.get("bp_systolic"), rec.get("bp_diastolic")
+        if (s is not None and d is not None) and not (60 <= s <= 260 and 30 <= d <= 160 and d < s):
+            rec["bp_systolic"] = rec["bp_diastolic"] = None
+            return "bp_invalid"
+    sym_status = rec.get("symptom_status") or ("reported" if rec.get("symptoms") or rec.get("other_symptoms") else "not_asked")
+    if sym_status == "not_asked":
+        return "symptoms"
     return None
 
 
 def readback(rec, notes):
     sy = rec.get("symptoms") or []
+    other = (rec.get("other_symptoms") or "").strip()
+    sym_status = rec.get("symptom_status") or ("reported" if sy or other else "not_asked")
+
+    def _fmt_sym(sym_map, none_txt, unk_txt, en_mode=False):
+        parts = [s.replace("_", " ") if en_mode else sym_map.get(s, s) for s in sy]
+        if other:
+            parts.append(other)
+        if parts:
+            return ", ".join(parts)
+        return unk_txt if sym_status == "unknown" else none_txt
+
     bp_hi = "नहीं लिया गया" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s बाय %s" % (rec["bp_systolic"], rec["bp_diastolic"])
     bp_en = "not recorded" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s/%s" % (rec["bp_systolic"], rec["bp_diastolic"])
     bp_hl = "nahi liya" if rec.get("bp_not_taken") or rec.get("bp_systolic") is None else "%s by %s" % (rec["bp_systolic"], rec["bp_diastolic"])
@@ -226,37 +259,37 @@ def readback(rec, notes):
         rec["name"],
         rec["pregnancy_month"],
         bp_hi,
-        ", ".join(SYM_HI.get(s, s) for s in sy) or "कोई नहीं",
+        _fmt_sym(SYM_HI, "कोई नहीं", "नहीं जाँचे गए"),
     )
     en = "%s, %s months, BP %s, symptoms: %s. Is this correct?" % (
         rec["name"],
         rec["pregnancy_month"],
         bp_en,
-        ", ".join(sy).replace("_", " ") or "none",
+        _fmt_sym({}, "none", "not assessed", en_mode=True),
     )
     hl = "%s, %s mahine, BP %s, lakshan: %s. Kya yeh sahi hai?" % (
         rec["name"],
         rec["pregnancy_month"],
         bp_hl,
-        ", ".join(sy).replace("_", " ") or "koi nahi",
+        _fmt_sym({}, "koi nahi", "jaanche nahi gaye", en_mode=True),
     )
     mr = "%s, %s महिने, बीपी %s, लक्षणे: %s. हे बरोबर आहे का?" % (
         rec["name"],
         rec["pregnancy_month"],
         bp_mr,
-        ", ".join(SYM_MR.get(s, s) for s in sy) or "काही नाही",
+        _fmt_sym(SYM_MR, "काही नाही", "तपासले नाहीत"),
     )
     bn = "%s, %s মাস, বিপি %s, লক্ষণ: %s। এটি কি সঠিক?" % (
         rec["name"],
         rec["pregnancy_month"],
         bp_bn,
-        ", ".join(SYM_BN.get(s, s) for s in sy) or "কোনোটিই নয়",
+        _fmt_sym(SYM_BN, "কোনোটিই নয়", "পরীক্ষা করা হয়নি"),
     )
     gu = "%s, %s મહિના, બીપી %s, લક્ષણો: %s. શું આ સાચું છે?" % (
         rec["name"],
         rec["pregnancy_month"],
         bp_gu,
-        ", ".join(SYM_GU.get(s, s) for s in sy) or "કોઈ નહીં",
+        _fmt_sym(SYM_GU, "કોઈ નહીં", "તપાસ્યા નથી"),
     )
     if "bp_changed" in notes:
         hi = "बीपी दो बार बोला गया, आख़िरी वाला लिया है। " + hi
@@ -341,7 +374,7 @@ def api_process(b):
         key = (
             "bp"
             if problem in ("bp", "bp_invalid")
-            else ("pregnancy_month" if problem in ("pregnancy_month", "month_invalid") else "name")
+            else ("pregnancy_month" if problem in ("pregnancy_month", "month_invalid") else ("symptoms" if problem == "symptoms" else "name"))
         )
         hi, en, hl, mr, bn, gu = QUESTIONS[problem]
         out["next_question"] = {"field": key, "hi": hi, "en": en, "hinglish": hl, "mr": mr, "bn": bn, "gu": gu}

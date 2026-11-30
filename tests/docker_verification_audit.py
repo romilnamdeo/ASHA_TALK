@@ -185,13 +185,17 @@ def main():
     _, q1 = post("/api/process", {"text": "Rani Devi, saat mahine."})
     ok("Missing BP triggers clarification in Docker", q1.get("next_question", {}).get("field") == "bp")
 
-    # Step B: Provide BP
+    # Step B: Provide BP (now asks for symptoms next)
     _, q2 = post("/api/process", {"text": "160 by 100", "draft": q1.get("record"), "answering": "bp"})
-    ok("Answering BP marks complete in Docker", q2.get("complete") == True)
-    ok("Risk flagged RED for 160/100", q2.get("risk", {}).get("level") == "red")
+    ok("Answering BP asks for symptoms in Docker", not q2.get("complete") and q2.get("next_question", {}).get("field") == "symptoms")
+
+    # Step B2: Provide symptoms
+    _, q3 = post("/api/process", {"text": "sir mein dard hai", "draft": q2.get("record"), "answering": "symptoms"})
+    ok("Answering symptoms marks complete in Docker", q3.get("complete") == True)
+    ok("Risk flagged RED for 160/100 + headache", q3.get("risk", {}).get("level") == "red")
 
     # Step C: Save visit
-    v_rec = q2.get("record")
+    v_rec = q3.get("record")
     v_cid = f"docker-workflow-cid-{int(time.time())}"
     _, sv = post("/api/visits", {
         "client_id": v_cid,

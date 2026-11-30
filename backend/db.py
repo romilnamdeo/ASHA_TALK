@@ -225,6 +225,8 @@ def _migrate(c):
         ("uncertain_fields", "TEXT"),
         ("iron_tablets", "INTEGER"),
         ("tt_injection", "INTEGER"),
+        ("symptom_status", "TEXT DEFAULT 'not_asked'"),
+        ("other_symptoms", "TEXT"),
     ]:
         if col not in existing_visits:
             c.execute(f"ALTER TABLE visits ADD COLUMN {col} {coldef}")
@@ -420,13 +422,15 @@ def save_visit(
                 c.execute(f"UPDATE patients SET {', '.join(sets)} WHERE id=?", vals)
         symptoms = rec.get("symptoms") or []
         bp_not_taken = 1 if rec.get("bp_not_taken") else 0
+        other_symptoms = (rec.get("other_symptoms") or "").strip() or None
+        sym_status = rec.get("symptom_status") or ("reported" if symptoms or other_symptoms else "not_asked")
         cur = c.execute(
             """INSERT INTO visits(
                 client_id, patient_id, created_at, name, pregnancy_month,
                 bp_systolic, bp_diastolic, bp_not_taken, symptoms, risk,
                 raw_text, language, source, asha_name, village, uncertain_fields,
-                iron_tablets, tt_injection
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                iron_tablets, tt_injection, symptom_status, other_symptoms
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 client_id,
                 pid,
@@ -446,6 +450,8 @@ def save_visit(
                 json.dumps(rec.get("uncertain_fields") or []),
                 1 if rec.get("iron_tablets") else 0,
                 1 if rec.get("tt_injection") else 0,
+                sym_status,
+                other_symptoms,
             ),
         )
         vid = cur.lastrowid

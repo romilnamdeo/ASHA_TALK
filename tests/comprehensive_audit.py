@@ -147,16 +147,18 @@ ok("Missing BP → next_question.field=bp", not q1.get("complete") and q1.get("n
 ok("Question has Hindi text", bool(q1.get("next_question",{}).get("hi")))
 ok("Question has English text", bool(q1.get("next_question",{}).get("en")))
 _, q2 = post("/api/process", {"text":"150 by 100", "draft":q1["record"], "answering":"bp"})
-ok("Answer fills BP → complete=true", q2.get("complete") == True)
-ok("readback_hi contains name", "Poonam" in q2.get("readback_hi",""))
-ok("readback_en contains name", "Poonam" in q2.get("readback_en",""))
-ok("Risk=yellow for 150/100 alone", q2["risk"]["level"] == "yellow")
+ok("Answer fills BP → next_question.field=symptoms", not q2.get("complete") and q2.get("next_question",{}).get("field")=="symptoms")
+_, q3 = post("/api/process", {"text":"koi lakshan nahi", "draft":q2["record"], "answering":"symptoms"})
+ok("Answer symptoms → complete=true", q3.get("complete") == True)
+ok("readback_hi contains name", "Poonam" in q3.get("readback_hi",""))
+ok("readback_en contains name", "Poonam" in q3.get("readback_en",""))
+ok("Risk=yellow for 150/100 alone", q3["risk"]["level"] == "yellow")
 
 # ===========================================================
 # 6. SELF-CORRECTION
 # ===========================================================
 print("\n--- 6. Self-Correction ---")
-_, corr = post("/api/process", {"text":"sujan bhi hai", "draft": q2["record"]})
+_, corr = post("/api/process", {"text":"sujan bhi hai", "draft": q3["record"]})
 ok("Adding swelling → RED", corr["risk"]["level"] == "red")
 ok("swelling in record symptoms", "swelling" in corr["record"]["symptoms"])
 
@@ -303,7 +305,7 @@ ok("Seed dash: risk_distribution.red >= 1", sdash["stats"]["risk_distribution"][
 ok("Seed dash: total_patients >= 5", sdash["stats"]["total_patients"] >= 5)
 
 # A new visit for same patient closes old follow-up
-_, mq = post("/api/process", {"text": "Meena (demo) 4 mahine BP 110/70"})
+_, mq = post("/api/process", {"text": "Meena (demo) 4 mahine BP 110/70, sab theek hai"})
 post("/api/visits", {"record":mq["record"]})
 _, ndash_raw = get("/api/dashboard"); ndash = json.loads(ndash_raw)
 ok("New visit closes old follow-up: Meena removed from overdue", not any(x["name"]=="Meena (demo)" for x in ndash.get("overdue",[])))
