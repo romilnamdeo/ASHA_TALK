@@ -2076,6 +2076,8 @@
   }
 
   function showLoginView() {
+    S.sessionActive = false;
+    if (typeof AshaIDB !== "undefined" && AshaIDB.setScope) { AshaIDB.setScope("anon"); }
     if ($("login-view")) { $("login-view").hidden = false; }
     if ($("app-shell")) { $("app-shell").hidden = true; }
     if ($("bottom-nav")) { $("bottom-nav").hidden = true; }
@@ -2084,6 +2086,11 @@
   }
 
   function enterApp(authData) {
+    S.sessionActive = true;
+    var u = authData && authData.user;
+    if (typeof AshaIDB !== "undefined" && AshaIDB.setScope) {
+      AshaIDB.setScope(u ? ("user:" + u.username) : ("demo:" + ((authData && authData.demo_session_id) || "shared")));
+    }
     updateAccountHeader(authData);
     if ($("login-view")) { $("login-view").hidden = true; }
     if ($("app-shell")) { $("app-shell").hidden = false; }
@@ -2155,10 +2162,18 @@
   }
 
   function maybeDeviceNotify() {
-    if (typeof Notification === "undefined" || Notification.permission !== "granted") { return; }
+    if (!S.sessionActive || typeof Notification === "undefined" || Notification.permission !== "granted") { return; }
     if (!$("pref-device") || !$("pref-device").checked) { return; }
+    var opts = { body: "Open ASHA Talk to review a new alert.", tag: "asha-talk-alert" };
     try {
-      new Notification("ASHA Talk", { body: "Open ASHA Talk to review a new alert." });
+      if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) {
+          if (reg && reg.showNotification) { reg.showNotification("ASHA Talk", opts); }
+          else { new Notification("ASHA Talk", opts); }
+        }, function () {});
+      } else {
+        new Notification("ASHA Talk", opts);
+      }
     } catch (e) {}
   }
 

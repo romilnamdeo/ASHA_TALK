@@ -133,10 +133,68 @@ def main():
         _, gp = req_a("GET", "/api/notification-preferences")
         ok(st_sp == 200 and gp["preferences"]["device_notifications"] is True, "Notification preferences persisted per user")
 
-        # 9. Logout invalidates session
+        # 9. Cross-account Patient, Visit, Address, Task & Referral Isolation
+        alice_pid = sv["patient_id"]
+        alice_tid = dash["urgent"][0]["task_id"]
+        _, ref_a = req_a("POST", "/api/referrals", {"visit_id": sv["visit_id"]}, csrf_a)
+        alice_rid = ref_a["referral_id"]
+
+        st_bp, _ = req_b("GET", f"/api/patients/{alice_pid}")
+        st_bu, _ = req_b("POST", f"/api/patients/{alice_pid}/update", {"village": "Hijack"}, csrf_b)
+        st_bt, _ = req_b("POST", f"/api/tasks/{alice_tid}/done", {}, csrf_b)
+        st_br, _ = req_b("POST", f"/api/referrals/{alice_rid}/confirm", {}, csrf_b)
+        _, b_dash = req_b("GET", "/api/dashboard")
+        ok(st_bp == 404 and st_bu == 404 and st_bt == 404 and st_br == 404,
+           "Bob cannot view/update Alice's patient, task, or referral (all 404)")
+        ok(not any(x["name"] == "Sunita Notif" for x in b_dash.get("urgent", [])),
+           "Bob's dashboard does not leak Alice's patient")
+
+        # Supervisor (ANM) role can review & acknowledge referral
+        auth.register_user("anm_sup", "Password123", role="anm", display_name="Supervisor ANM")
+        req_s = make_client(base)
+        _, ls = req_s("POST", "/api/auth/login", {"username": "anm_sup", "password": "Password123"})
+        csrf_s = {"X-CSRF-Token": ls["csrf_token"]}
+        st_sp_get, _ = req_s("GET", f"/api/patients/{alice_pid}")
+        st_sr_ack, _ = req_s("POST", f"/api/referrals/{alice_rid}/ack", {}, csrf_s)
+        ok(st_sp_get == 200 and st_sr_ack == 200, "ANM supervisor can review Alice's patient & ack referral")
+
+        # 10. Direct DB Notification Deduplication (authenticated & demo)
+        for _ in range(5):
+            notifications.create_notification("system", "normal", "t", "m", deduplication_key="dedup_test_key", user_id=1)
+            notifications.create_notification("system", "normal", "t", "m", deduplication_key="dedup_demo_key", demo_session_id="demo-iso-1")
+        with db.conn() as c:
+            c_auth = c.execute("SELECT COUNT(*) FROM notifications WHERE recipient_user_id=1 AND deduplication_key='dedup_test_key'").fetchone()[0]
+            c_demo = c.execute("SELECT COUNT(*) FROM notifications WHERE recipient_user_id IS NULL AND demo_session_id='demo-iso-1' AND deduplication_key='dedup_demo_key'").fetchone()[0]
+        ok(c_auth == 1 and c_demo == 1, f"SQLite deduplication enforces exactly 1 row (auth={c_auth}, demo={c_demo})")
+
+        # 11. Logout invalidates session
         req_a("POST", "/api/auth/logout", {}, csrf_a)
         st_after, _ = req_a("GET", "/api/notifications")
         ok(st_after == 401, "After logout, /api/notifications rejects with 401")
+
+        # 12. Two independent Anonymous Demo Sessions isolation (ASHA_AUTH_REQUIRED=0)
+        os.environ["ASHA_AUTH_REQUIRED"] = "0"
+        d1 = make_client(base)
+        d2 = make_client(base)
+        _, dm1 = d1("POST", "/api/auth/demo", {})
+        _, dm2 = d2("POST", "/api/auth/demo", {})
+        ok(dm1.get("demo_active") and dm2.get("demo_active") and dm1["demo_session_id"] != dm2["demo_session_id"],
+           "Two independent demo sessions issued distinct session IDs")
+        _, d1_p = d1("POST", "/api/patients", {"name": "DemoOne Private Patient", "village": "V1", "pregnancy_month": 6})
+        d1_pid = d1_p["patient"]["id"]
+        d1("POST", "/api/worker/profile", {"name": "DemoOne Worker", "worker_code": "D1-101"})
+        d1("POST", "/api/notification-preferences", {"device_notifications": True})
+
+        st_d2_get, _ = d2("GET", f"/api/patients/{d1_pid}")
+        _, d2_list = d2("GET", "/api/patients")
+        _, d2_wp = d2("GET", "/api/worker/profile")
+        _, d2_prefs = d2("GET", "/api/notification-preferences")
+        ok(st_d2_get == 404 and not any(p["id"] == d1_pid for p in d2_list.get("patients", [])),
+           "Demo 2 cannot see Demo 1's newly created patient")
+        ok((d2_wp.get("profile") or {}).get("name") != "DemoOne Worker",
+           "Demo 2 worker profile isolated from Demo 1")
+        ok(d2_prefs["preferences"]["device_notifications"] is False,
+           "Demo 2 notification preferences isolated from Demo 1")
 
     finally:
         if httpd:

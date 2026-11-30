@@ -61,12 +61,14 @@ def create_notification(
 
 
 def sync_task_notifications(user_id=None, demo_session_id=None):
-    """Derive due-today and overdue follow-up notifications from stored tasks (idempotent)."""
+    """Derive due-today and overdue follow-up notifications from stored tasks (idempotent & scoped)."""
     today = dt.date.today().isoformat()
+    sc = {"user_id": user_id, "demo_session_id": "" if demo_session_id == "shared-demo" else (demo_session_id or ""), "role": "asha"}
+    sc_sql, sc_args = db._scope_sql("t", sc, include_shared_seed=True)
     with db.conn() as c:
         rows = c.execute(
-            "SELECT id, patient_id, name, due_date, risk FROM tasks WHERE status='open' AND due_date <= ? ORDER BY due_date ASC LIMIT 25",
-            (today,),
+            f"SELECT t.id, t.patient_id, t.name, t.due_date, t.risk FROM tasks t WHERE t.status='open' AND t.due_date <= ? AND ({sc_sql}) ORDER BY t.due_date ASC LIMIT 25",
+            [today] + sc_args,
         ).fetchall()
     for r in rows:
         is_overdue = r["due_date"] < today

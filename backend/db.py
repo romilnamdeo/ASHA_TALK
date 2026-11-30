@@ -303,6 +303,49 @@ def _migrate(c):
     existing_workers = {r["name"] for r in c.execute("PRAGMA table_info(workers)")}
     if "user_id" not in existing_workers:
         c.execute("ALTER TABLE workers ADD COLUMN user_id INTEGER")
+    if "demo_session_id" not in existing_workers:
+        c.execute("ALTER TABLE workers ADD COLUMN demo_session_id TEXT")
+
+    for tbl in ("patients", "visits", "tasks", "referrals"):
+        cols = {r["name"] for r in c.execute(f"PRAGMA table_info({tbl})")}
+        if "owner_user_id" not in cols:
+            c.execute(f"ALTER TABLE {tbl} ADD COLUMN owner_user_id INTEGER")
+        if "demo_session_id" not in cols:
+            c.execute(f"ALTER TABLE {tbl} ADD COLUMN demo_session_id TEXT")
+
+
+def _scope_vals(scope):
+    if not scope:
+        return None, ""
+    uid = scope.get("user_id")
+    if isinstance(uid, int):
+        return uid, ""
+    return None, (scope.get("demo_session_id") or "")
+
+
+def _scope_sql(alias, scope, include_shared_seed=True):
+    if scope is None:
+        return "1=1", []
+    if scope.get("role") in ("admin", "anm") and isinstance(scope.get("user_id"), int):
+        return "1=1", []
+    uid, dsid = _scope_vals(scope)
+    if uid is not None:
+        if include_shared_seed:
+            return f"({alias}.owner_user_id = ? OR ({alias}.owner_user_id IS NULL AND COALESCE({alias}.demo_session_id,'') = ''))", [uid]
+        return f"{alias}.owner_user_id = ?", [uid]
+    if dsid:
+        if include_shared_seed:
+            return f"(({alias}.owner_user_id IS NULL AND COALESCE({alias}.demo_session_id,'') = '') OR {alias}.demo_session_id = ?)", [dsid]
+        return f"({alias}.owner_user_id IS NULL AND {alias}.demo_session_id = ?)", [dsid]
+    return f"({alias}.owner_user_id IS NULL AND COALESCE({alias}.demo_session_id,'') = '')", []
+
+
+def _can_access(c, table, row_id, scope, allow_shared_read=True):
+    if scope is None:
+        return True
+    sql_f, args = _scope_sql("t", scope, include_shared_seed=allow_shared_read)
+    row = c.execute(f"SELECT 1 FROM {table} t WHERE t.id=? AND ({sql_f})", [row_id] + args).fetchone()
+    return bool(row)
 
 
 def init():
@@ -327,9 +370,10 @@ def _log_activity(c, entity_type, entity_id, action, summary):
     )
 
 
-def find_patients(query=None, village=None):
+def find_patients(query=None, village=None, scope=None):
     with conn() as c:
-        sql = """
+        sc_sql, sc_args = _scope_sql("p", scope, include_shared_seed=True)
+        sql = f"""
             SELECT p.*,
                    (SELECT v.pregnancy_month FROM visits v WHERE v.patient_id = p.id ORDER BY v.id DESC LIMIT 1) AS pregnancy_month,
                    (SELECT v.risk FROM visits v WHERE v.patient_id = p.id ORDER BY v.id DESC LIMIT 1) AS latest_risk,
@@ -340,9 +384,9 @@ def find_patients(query=None, village=None):
                    (SELECT v.created_at FROM visits v WHERE v.patient_id = p.id ORDER BY v.id DESC LIMIT 1) AS last_visit_date,
                    (SELECT t.due_date FROM tasks t WHERE t.patient_id = p.id AND t.status = 'open' ORDER BY t.due_date ASC LIMIT 1) AS next_due_date,
                    (SELECT COUNT(*) FROM visits v WHERE v.patient_id = p.id) AS visit_count
-            FROM patients p WHERE 1=1
+            FROM patients p WHERE {sc_sql}
         """
-        params = []
+        params = list(sc_args)
         if query:
             sql += " AND (LOWER(p.name) LIKE ? OR LOWER(p.patient_code) LIKE ? OR LOWER(COALESCE(p.village,'')) LIKE ?)"
             q = "%" + query.strip().lower() + "%"
@@ -360,18 +404,20 @@ def find_patients(query=None, village=None):
         return rows
 
 
-def find_patients_by_name(name):
+def find_patients_by_name(name, scope=None):
     with conn() as c:
-        rows = c.execute("SELECT * FROM patients WHERE LOWER(name)=LOWER(?)", (name.strip(),)).fetchall()
+        sc_sql, sc_args = _scope_sql("p", scope, include_shared_seed=True)
+        rows = c.execute(f"SELECT * FROM patients p WHERE LOWER(p.name)=LOWER(?) AND ({sc_sql})", [name.strip()] + sc_args).fetchall()
         return [dict(r) for r in rows]
 
 
-def create_patient(name, village=None, age=None, phone=None, pregnancy_month=None):
+def create_patient(name, village=None, age=None, phone=None, pregnancy_month=None, scope=None):
+    uid, dsid = _scope_vals(scope)
     with _lock, conn() as c:
         code = _new_patient_code()
         cur = c.execute(
-            "INSERT INTO patients(patient_code, name, village, age, phone, created_at) VALUES(?,?,?,?,?,?)",
-            (code, name.strip(), village, age, phone, _now()),
+            "INSERT INTO patients(patient_code, name, village, age, phone, owner_user_id, demo_session_id, created_at) VALUES(?,?,?,?,?,?,?,?)",
+            (code, name.strip(), village, age, phone, uid, dsid, _now()),
         )
         pid = cur.lastrowid
         if pregnancy_month is not None:
@@ -383,8 +429,10 @@ def create_patient(name, village=None, age=None, phone=None, pregnancy_month=Non
         return dict(c.execute("SELECT * FROM patients WHERE id=?", (pid,)).fetchone())
 
 
-def get_patient_profile(patient_id):
+def get_patient_profile(patient_id, scope=None):
     with conn() as c:
+        if not _can_access(c, "patients", patient_id, scope, allow_shared_read=True):
+            return None
         p = c.execute("SELECT * FROM patients WHERE id=?", (patient_id,)).fetchone()
         if not p:
             return None
@@ -396,12 +444,14 @@ def get_patient_profile(patient_id):
         return {"patient": dict(p), "visits": visits, "tasks": tasks, "referrals": refs}
 
 
-def _resolve_or_create_patient(c, name, village, pregnancy_month, patient_id=None):
-    if patient_id:
+def _resolve_or_create_patient(c, name, village, pregnancy_month, patient_id=None, scope=None):
+    uid, dsid = _scope_vals(scope)
+    if patient_id and _can_access(c, "patients", patient_id, scope, allow_shared_read=False):
         row = c.execute("SELECT id FROM patients WHERE id=?", (patient_id,)).fetchone()
         if row:
             return row["id"]
-    row = c.execute("SELECT id FROM patients WHERE LOWER(name)=LOWER(?) ORDER BY id ASC LIMIT 1", (name.strip(),)).fetchone()
+    sc_sql, sc_args = _scope_sql("p", scope, include_shared_seed=False)
+    row = c.execute(f"SELECT p.id FROM patients p WHERE LOWER(p.name)=LOWER(?) AND ({sc_sql}) ORDER BY p.id ASC LIMIT 1", [name.strip()] + sc_args).fetchone()
     if row:
         pid = row["id"]
         if pregnancy_month is not None:
@@ -412,8 +462,8 @@ def _resolve_or_create_patient(c, name, village, pregnancy_month, patient_id=Non
         return pid
     code = _new_patient_code()
     cur = c.execute(
-        "INSERT INTO patients(patient_code, name, village, created_at) VALUES(?,?,?,?)",
-        (code, name.strip(), village, _now()),
+        "INSERT INTO patients(patient_code, name, village, owner_user_id, demo_session_id, created_at) VALUES(?,?,?,?,?,?)",
+        (code, name.strip(), village, uid, dsid, _now()),
     )
     pid = cur.lastrowid
     c.execute(
@@ -436,17 +486,23 @@ def save_visit(
     patient_id=None,
     client_id=None,
     alerts=None,
+    scope=None,
 ):
     today = today or dt.date.today()
+    uid, dsid = _scope_vals(scope)
     with _lock, conn() as c:
-        # Idempotent duplicate prevention for offline sync
+        # Idempotent duplicate prevention for offline sync (scoped to owner/session)
         if client_id:
-            existing = c.execute("SELECT id, patient_id FROM visits WHERE client_id=?", (client_id,)).fetchone()
+            existing = c.execute("SELECT id, patient_id, owner_user_id, demo_session_id FROM visits WHERE client_id=?", (client_id,)).fetchone()
             if existing:
-                task = c.execute("SELECT due_date FROM tasks WHERE visit_id=? ORDER BY id DESC LIMIT 1", (existing["id"],)).fetchone()
-                return existing["id"], (task["due_date"] if task else today.isoformat()), existing["patient_id"], True
+                same_owner = (existing["owner_user_id"] == uid and (existing["demo_session_id"] or "") == dsid) if scope is not None else True
+                if not same_owner:
+                    client_id = f"{client_id}:{uid or dsid or 's'}"
+                else:
+                    task = c.execute("SELECT due_date FROM tasks WHERE visit_id=? ORDER BY id DESC LIMIT 1", (existing["id"],)).fetchone()
+                    return existing["id"], (task["due_date"] if task else today.isoformat()), existing["patient_id"], True
 
-        pid = _resolve_or_create_patient(c, rec["name"], village, rec.get("pregnancy_month"), patient_id=patient_id)
+        pid = _resolve_or_create_patient(c, rec["name"], village, rec.get("pregnancy_month"), patient_id=patient_id, scope=scope)
         addr = rec.get("address") or {}
         if any(addr.get(k) for k in ("village", "block", "district", "state", "landmark", "house_no", "address_notes")):
             sets = []
@@ -467,8 +523,9 @@ def save_visit(
                 client_id, patient_id, created_at, name, pregnancy_month,
                 bp_systolic, bp_diastolic, bp_not_taken, symptoms, risk,
                 raw_text, language, source, asha_name, village, uncertain_fields,
-                iron_tablets, tt_injection, symptom_status, other_symptoms
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                iron_tablets, tt_injection, symptom_status, other_symptoms,
+                owner_user_id, demo_session_id
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 client_id,
                 pid,
@@ -490,6 +547,8 @@ def save_visit(
                 1 if rec.get("tt_injection") else 0,
                 sym_status,
                 other_symptoms,
+                uid,
+                dsid,
             ),
         )
         vid = cur.lastrowid
@@ -506,15 +565,16 @@ def save_visit(
                 (vid, pid, a["level"], a.get("rule_id"), a.get("reason_en"), a.get("message_en"), a.get("message_hi"), _now()),
             )
 
-        # Complete older open follow-ups for this patient
+        # Complete older open follow-ups for this patient (within same scope)
+        tsc_sql, tsc_args = _scope_sql("tasks", scope, include_shared_seed=True)
         c.execute(
-            "UPDATE tasks SET status='done', completed_at=? WHERE (patient_id=? OR LOWER(name)=LOWER(?)) AND status='open'",
-            (_now(), pid, rec["name"]),
+            f"UPDATE tasks SET status='done', completed_at=? WHERE (patient_id=? OR LOWER(name)=LOWER(?)) AND status='open' AND ({tsc_sql})",
+            [_now(), pid, rec["name"]] + tsc_args,
         )
         due = (today + dt.timedelta(days=next_days)).isoformat()
         c.execute(
-            "INSERT INTO tasks(visit_id, patient_id, name, due_date, risk, status, created_at) VALUES(?,?,?,?,?,'open',?)",
-            (vid, pid, rec["name"], due, risk_level, _now()),
+            "INSERT INTO tasks(visit_id, patient_id, name, due_date, risk, status, owner_user_id, demo_session_id, created_at) VALUES(?,?,?,?,?,'open',?,?,?)",
+            (vid, pid, rec["name"], due, risk_level, uid, dsid, _now()),
         )
 
         if client_id:
@@ -526,7 +586,8 @@ def save_visit(
 
 def add_referral(visit_id, name, village, landmark, lat, lng, link, message, delivery, status="pending",
                  accuracy_m=None, location_captured_at=None, location_source=None,
-                 patient_address=None, asha_worker_id=None, confirmed=0):
+                 patient_address=None, asha_worker_id=None, confirmed=0, scope=None):
+    uid, dsid = _scope_vals(scope)
     with _lock, conn() as c:
         existing = c.execute(
             "SELECT id FROM referrals WHERE visit_id=? AND status!='declined' ORDER BY id DESC LIMIT 1",
@@ -540,12 +601,14 @@ def add_referral(visit_id, name, village, landmark, lat, lng, link, message, del
             """INSERT INTO referrals(
                 visit_id, patient_id, name, village, landmark, lat, lng, maps_link,
                 message, delivery, status, accuracy_m, location_captured_at,
-                location_source, patient_address, asha_worker_id, confirmed, created_at
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                location_source, patient_address, asha_worker_id, confirmed,
+                owner_user_id, demo_session_id, created_at
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 visit_id, pid, name, village, landmark, lat, lng, link,
                 message, delivery, status, accuracy_m, location_captured_at,
-                location_source, patient_address, asha_worker_id, int(confirmed or 0), _now(),
+                location_source, patient_address, asha_worker_id, int(confirmed or 0),
+                uid, dsid, _now(),
             ),
         )
         rid = cur.lastrowid
@@ -557,38 +620,42 @@ def add_referral(visit_id, name, village, landmark, lat, lng, link, message, del
         return rid
 
 
-def update_patient(patient_id, data):
-    allowed = ("name", "village", "block", "district", "state", "landmark", "house_no", "address_notes", "age", "phone")
-    sets, vals = [], []
-    for k in allowed:
-        if k in data:
-            v = data[k]
-            sets.append(f"{k}=?")
-            vals.append(v.strip() if isinstance(v, str) else v)
-    if not sets:
-        return get_patient_profile(patient_id)
+def update_patient(patient_id, data, scope=None):
     with _lock, conn() as c:
-        vals.append(patient_id)
-        c.execute(f"UPDATE patients SET {', '.join(sets)} WHERE id=?", vals)
+        if not _can_access(c, "patients", patient_id, scope, allow_shared_read=True):
+            return None
+        allowed = ("name", "village", "block", "district", "state", "landmark", "house_no", "address_notes", "age", "phone")
+        sets, vals = [], []
+        for k in allowed:
+            if k in data:
+                v = data[k]
+                sets.append(f"{k}=?")
+                vals.append(v.strip() if isinstance(v, str) else v)
+        if sets:
+            vals.append(patient_id)
+            c.execute(f"UPDATE patients SET {', '.join(sets)} WHERE id=?", vals)
         if data.get("pregnancy_month") is not None:
             c.execute(
                 "UPDATE pregnancy_records SET pregnancy_month=?, updated_at=? WHERE patient_id=? AND status='active'",
                 (data["pregnancy_month"], _now(), patient_id),
             )
-    return get_patient_profile(patient_id)
+    return get_patient_profile(patient_id, scope=scope)
 
 
-def get_worker_profile(user_id=None):
+def get_worker_profile(user_id=None, demo_session_id=None):
     with conn() as c:
         if user_id is not None and str(user_id).isdigit():
             r = c.execute("SELECT * FROM workers WHERE user_id=? ORDER BY id DESC LIMIT 1", (int(user_id),)).fetchone()
+            return dict(r) if r else None
+        if demo_session_id:
+            r = c.execute("SELECT * FROM workers WHERE user_id IS NULL AND demo_session_id=? ORDER BY id DESC LIMIT 1", (demo_session_id,)).fetchone()
             if r:
                 return dict(r)
-        r = c.execute("SELECT * FROM workers ORDER BY id ASC LIMIT 1").fetchone()
+        r = c.execute("SELECT * FROM workers WHERE user_id IS NULL AND COALESCE(demo_session_id,'')='' ORDER BY id ASC LIMIT 1").fetchone()
         return dict(r) if r else None
 
 
-def save_worker_profile(data, user_id=None):
+def save_worker_profile(data, user_id=None, demo_session_id=None):
     name = (data.get("name") or "").strip()
     if not name:
         return None
@@ -596,12 +663,15 @@ def save_worker_profile(data, user_id=None):
     phone = (data.get("phone") or "").strip() or None
     village = (data.get("village") or "").strip() or None
     uid = int(user_id) if (user_id is not None and str(user_id).isdigit()) else None
+    dsid = "" if uid is not None else (demo_session_id or "")
     with _lock, conn() as c:
         existing = None
         if uid is not None:
             existing = c.execute("SELECT id FROM workers WHERE user_id=?", (uid,)).fetchone()
-        if not existing:
-            existing = c.execute("SELECT id FROM workers WHERE worker_code=?", (wcode,)).fetchone()
+        elif dsid:
+            existing = c.execute("SELECT id FROM workers WHERE user_id IS NULL AND demo_session_id=?", (dsid,)).fetchone()
+        else:
+            existing = c.execute("SELECT id FROM workers WHERE worker_code=? AND user_id IS NULL AND COALESCE(demo_session_id,'')=''", (wcode,)).fetchone()
         if existing:
             c.execute(
                 "UPDATE workers SET name=?, worker_code=?, phone=?, village=? WHERE id=?",
@@ -609,25 +679,30 @@ def save_worker_profile(data, user_id=None):
             )
             wid = existing["id"]
         else:
+            if c.execute("SELECT 1 FROM workers WHERE worker_code=?", (wcode,)).fetchone():
+                wcode = wcode + "-" + uuid.uuid4().hex[:3].upper()
             cur = c.execute(
-                "INSERT INTO workers(worker_code, name, phone, village, user_id, created_at) VALUES(?,?,?,?,?,?)",
-                (wcode, name, phone, village, uid, _now()),
+                "INSERT INTO workers(worker_code, name, phone, village, user_id, demo_session_id, created_at) VALUES(?,?,?,?,?,?,?)",
+                (wcode, name, phone, village, uid, dsid, _now()),
             )
             wid = cur.lastrowid
         r = c.execute("SELECT * FROM workers WHERE id=?", (wid,)).fetchone()
         return dict(r) if r else None
 
 
-def record_referral_decision(visit_id, decision, reason=None, decided_by=None):
+def record_referral_decision(visit_id, decision, reason=None, decided_by=None, scope=None):
+    uid, dsid = _scope_vals(scope)
     with _lock, conn() as c:
+        if not _can_access(c, "visits", visit_id, scope, allow_shared_read=True):
+            return None
         v = c.execute("SELECT name, patient_id, village FROM visits WHERE id=?", (visit_id,)).fetchone()
         if not v:
             return None
         rid = None
         if decision == "declined":
             cur = c.execute(
-                "INSERT INTO referrals(visit_id, patient_id, name, village, delivery, status, created_at) VALUES(?,?,?,?, 'declined by worker', 'declined', ?)",
-                (visit_id, v["patient_id"], v["name"], v["village"], _now()),
+                "INSERT INTO referrals(visit_id, patient_id, name, village, delivery, status, owner_user_id, demo_session_id, created_at) VALUES(?,?,?,?, 'declined by worker', 'declined', ?, ?, ?)",
+                (visit_id, v["patient_id"], v["name"], v["village"], uid, dsid, _now()),
             )
             rid = cur.lastrowid
         c.execute(
@@ -638,20 +713,27 @@ def record_referral_decision(visit_id, decision, reason=None, decided_by=None):
         return rid
 
 
-def get_visit(vid):
+def get_visit(vid, scope=None):
     with conn() as c:
+        if not _can_access(c, "visits", vid, scope, allow_shared_read=True):
+            return None
         r = c.execute("SELECT * FROM visits WHERE id=?", (vid,)).fetchone()
     return dict(r) if r else None
 
 
-def set_referral_status(rid, status):
+def set_referral_status(rid, status, scope=None):
     with _lock, conn() as c:
+        if not _can_access(c, "referrals", rid, scope, allow_shared_read=True):
+            return False
         c.execute("UPDATE referrals SET status=? WHERE id=?", (status, rid))
         _log_activity(c, "referral", rid, status, f"Referral #{rid} marked {status}")
+    return True
 
 
-def set_task_status(tid, status, due_date=None):
+def set_task_status(tid, status, due_date=None, scope=None):
     with _lock, conn() as c:
+        if not _can_access(c, "tasks", tid, scope, allow_shared_read=True):
+            return False
         if due_date:
             c.execute("UPDATE tasks SET status=?, due_date=? WHERE id=?", (status, due_date, tid))
             _log_activity(c, "task", tid, "rescheduled", f"Follow-up #{tid} rescheduled to {due_date}")
@@ -659,6 +741,7 @@ def set_task_status(tid, status, due_date=None):
             comp = _now() if status == "done" else None
             c.execute("UPDATE tasks SET status=?, completed_at=? WHERE id=?", (status, comp, tid))
             _log_activity(c, "task", tid, status, f"Follow-up #{tid} marked {status}")
+    return True
 
 
 def reset():
@@ -678,43 +761,53 @@ def reset():
         """)
 
 
-def export_all():
+def export_all(scope=None):
     with conn() as c:
+        p_sql, p_args = _scope_sql("p", scope, include_shared_seed=True)
+        v_sql, v_args = _scope_sql("v", scope, include_shared_seed=True)
+        t_sql, t_args = _scope_sql("t", scope, include_shared_seed=True)
+        r_sql, r_args = _scope_sql("r", scope, include_shared_seed=True)
         return {
             "exported_at": _now(),
             "note": "Synthetic demonstration records only.",
-            "patients": [dict(r) for r in c.execute("SELECT * FROM patients ORDER BY id")],
-            "visits": [dict(r) for r in c.execute("SELECT * FROM visits ORDER BY id")],
-            "tasks": [dict(r) for r in c.execute("SELECT * FROM tasks ORDER BY id")],
-            "referrals": [dict(r) for r in c.execute("SELECT * FROM referrals ORDER BY id")],
-            "risk_alerts": [dict(r) for r in c.execute("SELECT * FROM risk_alerts ORDER BY id")],
+            "patients": [dict(r) for r in c.execute(f"SELECT * FROM patients p WHERE {p_sql} ORDER BY p.id", p_args)],
+            "visits": [dict(r) for r in c.execute(f"SELECT * FROM visits v WHERE {v_sql} ORDER BY v.id", v_args)],
+            "tasks": [dict(r) for r in c.execute(f"SELECT * FROM tasks t WHERE {t_sql} ORDER BY t.id", t_args)],
+            "referrals": [dict(r) for r in c.execute(f"SELECT * FROM referrals r WHERE {r_sql} ORDER BY r.id", r_args)],
+            "risk_alerts": [dict(r) for r in c.execute(f"SELECT ra.* FROM risk_alerts ra JOIN visits v ON v.id=ra.visit_id WHERE {v_sql} ORDER BY ra.id", v_args)],
         }
 
 
-def dashboard(today=None):
+def dashboard(today=None, scope=None):
     today = (today or dt.date.today()).isoformat()
     with conn() as c:
+        t_sql, t_args = _scope_sql("t", scope, include_shared_seed=True)
+        r_sql, r_args = _scope_sql("r", scope, include_shared_seed=True)
+        p_sql, p_args = _scope_sql("p", scope, include_shared_seed=True)
+        v_sql, v_args = _scope_sql("v", scope, include_shared_seed=True)
         rows = [
             dict(r)
             for r in c.execute(
-                """SELECT t.id task_id, t.patient_id, t.name, t.due_date, t.risk, t.status,
+                f"""SELECT t.id task_id, t.patient_id, t.name, t.due_date, t.risk, t.status,
                           v.pregnancy_month, v.bp_systolic, v.bp_diastolic, v.bp_not_taken,
                           v.symptoms, v.id visit_id, v.village, v.created_at visit_date
-                   FROM tasks t JOIN visits v ON v.id=t.visit_id ORDER BY t.due_date"""
+                   FROM tasks t JOIN visits v ON v.id=t.visit_id WHERE {t_sql} ORDER BY t.due_date""",
+                t_args,
             )
         ]
-        refs = [dict(r) for r in c.execute("SELECT * FROM referrals ORDER BY id DESC")]
-        total_patients = c.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
-        total_visits = c.execute("SELECT COUNT(*) FROM visits").fetchone()[0]
+        refs = [dict(r) for r in c.execute(f"SELECT * FROM referrals r WHERE {r_sql} ORDER BY r.id DESC", r_args)]
+        total_patients = c.execute(f"SELECT COUNT(*) FROM patients p WHERE {p_sql}", p_args).fetchone()[0]
+        total_visits = c.execute(f"SELECT COUNT(*) FROM visits v WHERE {v_sql}", v_args).fetchone()[0]
         risk_counts = {"red": 0, "yellow": 0, "green": 0, "incomplete": 0}
-        for r in c.execute("SELECT risk, COUNT(*) cnt FROM visits GROUP BY risk"):
+        for r in c.execute(f"SELECT v.risk, COUNT(*) cnt FROM visits v WHERE {v_sql} GROUP BY v.risk", v_args):
             if r["risk"] in risk_counts:
                 risk_counts[r["risk"]] = r["cnt"]
         alerts = [
             dict(r)
             for r in c.execute(
-                """SELECT ra.*, v.name, v.bp_systolic, v.bp_diastolic, v.pregnancy_month, v.symptoms
-                   FROM risk_alerts ra JOIN visits v ON v.id=ra.visit_id ORDER BY ra.id DESC LIMIT 50"""
+                f"""SELECT ra.*, v.name, v.bp_systolic, v.bp_diastolic, v.pregnancy_month, v.symptoms
+                   FROM risk_alerts ra JOIN visits v ON v.id=ra.visit_id WHERE {v_sql} ORDER BY ra.id DESC LIMIT 50""",
+                v_args,
             )
         ]
         activity = [dict(r) for r in c.execute("SELECT * FROM activity_history ORDER BY id DESC LIMIT 15")]

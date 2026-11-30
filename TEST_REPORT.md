@@ -5,17 +5,18 @@
 ## Latest Suite Results (Post-Final-Edit, Against Docker Container)
 | Suite | Result | Notes |
 | :--- | :--- | :--- |
-| `tests/docker_verification_audit.py` | **46 passed, 0 failed** | Container build, `/healthz`, volume persistence, voice-to-referral |
-| `tests/auth_notifications_audit.py` | **18 passed, 0 failed** | Login, remember_me, password change, demo block under auth, cross-account isolation, notification dedup & prefs |
+| `tests/docker_verification_audit.py` | **46 passed, 0 failed** | Container build, `/healthz`, volume persistence across restart & `down`/`up`, voice-to-referral |
+| `tests/auth_notifications_audit.py` | **26 passed, 0 failed** | Login, remember_me, password change, demo isolation (2 sessions), cross-account auth (patients/tasks/referrals/notifications), ANM review, SQLite dedup |
 | `tests/test_all.py` | **16/16 passed** | Core API, risk rules, idempotent sync, duplicate detection, follow-ups |
 | `tests/conversational_parity_audit.py` | **94 passed, 0 failed** | Dev & held-out multi-turn datasets, historical vs. specific absence, evidence, online/offline parity |
 | `tests/nextgen_features_audit.py` | **86 passed, 0 failed** | Multilingual 6-lang NLU, auth/CSRF, referral lifecycle, sequential symptom workflow |
 | `tests/comprehensive_audit.py` | **155 passed, 0 failed** | Full API, PWA assets, security, HTML structure, offline parser |
 | `tests/frontend_flow.js` | **16/16 passed (`FRONTEND FLOW OK`)** | Real server + fake DOM multi-turn online & offline clarification |
-| `tests/browser_automation_audit.js` | **57 passed, 0 failed** | Chrome CDP SW `asha-talk-shell-v15`, IndexedDB, offline sync, 375px layout |
-| `tests/ui_features_audit.js` | **34 passed, 0 failed** | Login view (desktop & 360px), pw toggle, Explore Demo, notif drawer, account menu, computed-CSS visibility |
+| `tests/browser_automation_audit.js` | **58 passed, 0 failed** | Chrome CDP SW `asha-talk-shell-v16`, IndexedDB scope isolation, offline sync, 375px layout |
+| `tests/ui_features_audit.js` | **35 passed, 0 failed** | Login view (desktop & 360px), pw toggle, Explore Demo, notif drawer, account menu, computed-CSS visibility |
 | `tests/multilingual_voice_audit.js` | **50 passed, 0 failed** | All 6 languages, Marathi mid-visit switch, symptom buttons, 320–768px |
 | `tests/mobile_compatibility_audit.js` | **44 passed, 0 failed** | 280px–1280px matrix, Android `not-allowed` recovery, touch targets, 3G |
 
 ## Explicit Testing Limitations
-- Physical smartphone microphone speech recognition, real hardware GPS, and real ASHA worker field usability were **not** tested in this automated environment (see `docs/PHYSICAL_DEVICE_TESTING.md`).
+- Physical smartphone microphone speech recognition, real hardware GPS, and actual Android OS lock-screen notifications were **not** tested in this automated environment (see `docs/PHYSICAL_DEVICE_TESTING.md`).
+- Render Free-tier SQLite storage is ephemeral across service restarts/redeploys, unlike local Docker named volume `asha_data` which persists across container restarts and `docker compose down`/`up`.

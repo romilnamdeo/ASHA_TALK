@@ -1,5 +1,5 @@
 /* ASHA Talk Service Worker: caches the app shell for offline use. */
-var CACHE_NAME = "asha-talk-shell-v15";
+var CACHE_NAME = "asha-talk-shell-v16";
 var SHELL_URLS = [
   "/",
   "/index.html",
@@ -62,5 +62,17 @@ self.addEventListener("fetch", function (e) {
           return cached || caches.match("/index.html");
         });
       })
+  );
+});
+
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].focus) { return list[i].focus(); }
+      }
+      if (self.clients.openWindow) { return self.clients.openWindow("/"); }
+    })
   );
 });

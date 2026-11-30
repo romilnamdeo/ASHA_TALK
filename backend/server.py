@@ -315,8 +315,8 @@ def readback(rec, notes):
     return hi, en, hl, mr, bn, gu
 
 
-def api_briefing(lang_code="hi"):
-    d = db.dashboard()
+def api_briefing(lang_code="hi", scope=None):
+    d = db.dashboard(scope=scope)
     st = d["stats"]
     lk = (lang_code or "hi").split("-")[0].lower()
     if lang_code == "hinglish":
@@ -343,7 +343,7 @@ def api_briefing(lang_code="hi"):
     }
 
 
-def api_process(b):
+def api_process(b, scope=None):
     text = (b.get("text") or "").strip()
     draft = b.get("draft") or None
     answering = b.get("answering")
@@ -396,7 +396,7 @@ def api_process(b):
     # Check for duplicate patients with same name if patient_id is not yet selected
     duplicate_patients = []
     if rec.get("name") and not rec.get("patient_id"):
-        matches = db.find_patients_by_name(rec["name"])
+        matches = db.find_patients_by_name(rec["name"], scope=scope)
         if len(matches) > 1:
             duplicate_patients = matches
 
@@ -435,7 +435,7 @@ def api_process(b):
     return 200, out
 
 
-def api_save(b):
+def api_save(b, scope=None):
     rec = merge(empty(), b.get("record") or {}, union_symptoms=False)
     problem = validate(rec, allow_missing_bp=True)
     if problem:
@@ -454,6 +454,7 @@ def api_save(b):
         patient_id=rec.get("patient_id") or b.get("patient_id"),
         client_id=b.get("client_id"),
         alerts=risk["alerts"],
+        scope=scope,
     )
     return 200, {
         "visit_id": vid,
@@ -465,16 +466,19 @@ def api_save(b):
     }
 
 
-def api_referral(b):
-    v = db.get_visit(b.get("visit_id"))
+def api_referral(b, scope=None):
+    v = db.get_visit(b.get("visit_id"), scope=scope)
     if not v:
         return 404, {"error": "visit not found"}
     syms = json.loads(v["symptoms"] or "[]")
     risk = check_risk({"bp_systolic": v["bp_systolic"], "bp_diastolic": v["bp_diastolic"], "symptoms": syms})
 
-    prof = db.get_patient_profile(v["patient_id"]) if v.get("patient_id") else None
+    prof = db.get_patient_profile(v["patient_id"], scope=scope) if v.get("patient_id") else None
     pat = (prof or {}).get("patient") or {}
-    worker = db.get_worker_profile() or {}
+    worker = db.get_worker_profile(
+        user_id=scope.get("user_id") if scope else None,
+        demo_session_id=scope.get("demo_session_id") if scope else None,
+    ) or {}
 
     addr_parts = [pat.get(k) for k in ("house_no", "village", "block", "district", "state") if pat.get(k)]
     patient_address = ", ".join(addr_parts) if addr_parts else (b.get("patient_address") or v.get("village") or "")
@@ -518,6 +522,7 @@ def api_referral(b):
         v["id"], v["name"], village, landmark, lat, lng, link, msg, delivery, status=status,
         accuracy_m=acc_m, location_captured_at=cap_at, location_source=loc_src,
         patient_address=patient_address, asha_worker_id=asha_wid, confirmed=1 if b.get("confirmed") else 0,
+        scope=scope,
     )
     return 200, {
         "referral_id": rid,
@@ -534,11 +539,11 @@ def api_referral(b):
     }
 
 
-def api_referral_decline(b):
+def api_referral_decline(b, scope=None):
     vid = b.get("visit_id")
-    if not vid or not db.get_visit(vid):
+    if not vid or not db.get_visit(vid, scope=scope):
         return 404, {"error": "visit not found"}
-    rid = db.record_referral_decision(vid, "declined", b.get("reason") or "Worker declined referral", b.get("asha_name"))
+    rid = db.record_referral_decision(vid, "declined", b.get("reason") or "Worker declined referral", b.get("asha_name"), scope=scope)
     return 200, {"referral_id": rid, "status": "declined"}
 
 
@@ -652,6 +657,12 @@ class H(BaseHTTPRequestHandler):
         cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
         return {"user_id": None, "demo_session_id": cookies.get("asha_demo") or "shared-demo"}
 
+    def _db_scope(self, sess=None):
+        if sess and isinstance(sess.get("user_id"), int):
+            return {"user_id": sess["user_id"], "demo_session_id": "", "role": sess.get("role", "asha")}
+        cookies = auth.parse_cookies(self.headers.get("Cookie", ""))
+        return {"user_id": None, "demo_session_id": cookies.get("asha_demo") or "", "role": "demo"}
+
     def _require_auth(self, roles=None, check_csrf=False, always_protect=False):
         sess, _ = self._session()
         if not auth.auth_required() and not always_protect:
@@ -736,7 +747,7 @@ class H(BaseHTTPRequestHandler):
             if err:
                 return self._send(*err)
             l = parse_qs(u.query).get("lang", ["hi"])[0]
-            return self._send(*api_briefing(l))
+            return self._send(*api_briefing(l, scope=self._db_scope(sess)))
         if u.path == "/api/analytics":
             return self._send(200, analytics.summary())
         if u.path == "/api/analytics/benchmark":
@@ -758,6 +769,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(*err)
             try:
                 pid = int(u.path.split("/")[3])
+                if not db.get_patient_profile(pid, scope=self._db_scope(sess)):
+                    return self._send(404, {"error": "patient not found"})
                 return self._send(200, {"consents": consent.get_for_patient(pid)})
             except (ValueError, IndexError):
                 return self._send(400, {"error": "invalid patient id"})
@@ -765,12 +778,13 @@ class H(BaseHTTPRequestHandler):
             sess, err = self._require_auth(roles=("admin", "anm", "asha"))
             if err:
                 return self._send(*err)
-            return self._send(200, db.export_all())
+            return self._send(200, db.export_all(scope=self._db_scope(sess)))
         if u.path == "/api/worker/profile":
             sess, err = self._require_auth()
             if err:
                 return self._send(*err)
-            return self._send(200, {"profile": db.get_worker_profile(sess.get("user_id"))})
+            dbs = self._db_scope(sess)
+            return self._send(200, {"profile": db.get_worker_profile(dbs["user_id"], dbs["demo_session_id"])})
         if u.path == "/api/patients":
             sess, err = self._require_auth()
             if err:
@@ -778,14 +792,14 @@ class H(BaseHTTPRequestHandler):
             qs = parse_qs(u.query)
             q = qs.get("q", [None])[0]
             v = qs.get("village", [None])[0]
-            return self._send(200, {"patients": db.find_patients(q, v)})
+            return self._send(200, {"patients": db.find_patients(q, v, scope=self._db_scope(sess))})
         if u.path.startswith("/api/patients/"):
             sess, err = self._require_auth()
             if err:
                 return self._send(*err)
             try:
                 pid = int(u.path.split("/")[3])
-                prof = db.get_patient_profile(pid)
+                prof = db.get_patient_profile(pid, scope=self._db_scope(sess))
                 return self._send(200, prof) if prof else self._send(404, {"error": "patient not found"})
             except (ValueError, IndexError):
                 return self._send(400, {"error": "invalid patient id"})
@@ -798,7 +812,7 @@ class H(BaseHTTPRequestHandler):
                 t = dt.date.fromisoformat(q) if q else None
             except ValueError:
                 t = None
-            return self._send(200, db.dashboard(t))
+            return self._send(200, db.dashboard(t, scope=self._db_scope(sess)))
 
         path = "/index.html" if u.path in ("/", "") else u.path
         full = os.path.realpath(os.path.join(FRONT, path.lstrip("/")))
@@ -917,12 +931,12 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, {"kind": vp.classify_confirmation(b.get("text", ""))})
             if u == "/api/process":
                 t0 = time.perf_counter()
-                code, res = api_process(b)
+                code, res = api_process(b, scope=self._db_scope(sess))
                 lat = round((time.perf_counter() - t0) * 1000, 1)
                 analytics.record_event("process", latency_ms=int(lat), language=b.get("language"))
                 return self._send(code, res)
             if u == "/api/visits":
-                code, res = api_save(b)
+                code, res = api_save(b, scope=self._db_scope(sess))
                 if code == 200:
                     audit.log(sess["username"], sess["role"], "visit_saved", "visit", res.get("visit_id"), "ok")
                     analytics.record_event(
@@ -953,7 +967,7 @@ class H(BaseHTTPRequestHandler):
                         )
                 return self._send(code, res)
             if u == "/api/referrals":
-                code, res = api_referral(b)
+                code, res = api_referral(b, scope=self._db_scope(sess))
                 if code == 200:
                     audit.log(sess["username"], sess["role"], "referral_prepared", "referral", res.get("referral_id"), res.get("status", "pending"))
                     sc = self._notif_scope(sess)
@@ -973,7 +987,7 @@ class H(BaseHTTPRequestHandler):
                     )
                 return self._send(code, res)
             if u == "/api/referrals/decline":
-                code, res = api_referral_decline(b)
+                code, res = api_referral_decline(b, scope=self._db_scope(sess))
                 if code == 200:
                     audit.log(sess["username"], sess["role"], "referral_declined", "visit", b.get("visit_id"), "declined")
                 return self._send(code, res)
@@ -1001,10 +1015,8 @@ class H(BaseHTTPRequestHandler):
                 audit.log(sess["username"], sess["role"], "consent_withdrawn", "consent", cid, "ok")
                 return self._send(200, {"ok": True})
             if u == "/api/worker/profile":
-                if os.environ.get("ASHA_PUBLIC_DEMO") == "1" and not auth.auth_required():
-                    # Allow fictional demo profile updates without overwriting with real personal identifiers
-                    pass
-                wp = db.save_worker_profile(b, sess.get("user_id"))
+                dbs = self._db_scope(sess)
+                wp = db.save_worker_profile(b, dbs["user_id"], dbs["demo_session_id"])
                 if not wp:
                     return self._send(400, {"error": "worker name required"})
                 audit.log(sess["username"], sess["role"], "worker_profile_saved", "worker", wp["id"], "ok")
@@ -1013,22 +1025,24 @@ class H(BaseHTTPRequestHandler):
                 name = (b.get("name") or "").strip()
                 if not name:
                     return self._send(400, {"error": "patient name required"})
-                p = db.create_patient(name, b.get("village"), b.get("age"), b.get("phone"), b.get("pregnancy_month"))
+                dbs = self._db_scope(sess)
+                p = db.create_patient(name, b.get("village"), b.get("age"), b.get("phone"), b.get("pregnancy_month"), scope=dbs)
                 if any(k in b for k in ("block", "district", "state", "landmark", "house_no", "address_notes")):
-                    db.update_patient(p["id"], b)
-                    p = db.get_patient_profile(p["id"])["patient"]
+                    db.update_patient(p["id"], b, scope=dbs)
+                    p = db.get_patient_profile(p["id"], scope=dbs)["patient"]
                 audit.log(sess["username"], sess["role"], "patient_created", "patient", p["id"], "ok")
                 return self._send(200, {"patient": p})
             if u.startswith("/api/patients/") and u.endswith("/update"):
                 pid = int(u.split("/")[3])
-                prof = db.update_patient(pid, b)
+                prof = db.update_patient(pid, b, scope=self._db_scope(sess))
                 if not prof:
                     return self._send(404, {"error": "patient not found"})
                 audit.log(sess["username"], sess["role"], "patient_updated", "patient", pid, "ok")
                 return self._send(200, prof)
             if u.startswith("/api/referrals/") and u.endswith("/confirm"):
                 rid = int(u.split("/")[3])
-                db.set_referral_status(rid, "confirmed")
+                if not db.set_referral_status(rid, "confirmed", scope=self._db_scope(sess)):
+                    return self._send(404, {"error": "referral not found"})
                 audit.log(sess["username"], sess["role"], "referral_confirmed", "referral", rid, "ok")
                 return self._send(200, {"ok": True, "status": "confirmed"})
             if u == "/api/demo/reset":
@@ -1041,19 +1055,22 @@ class H(BaseHTTPRequestHandler):
                 if auth.auth_required() and sess["role"] not in ("anm", "admin"):
                     return self._send(403, {"error": "anm or admin role required"})
                 rid = int(u.split("/")[3])
-                db.set_referral_status(rid, "acknowledged")
+                if not db.set_referral_status(rid, "acknowledged", scope=self._db_scope(sess)):
+                    return self._send(404, {"error": "referral not found"})
                 audit.log(sess["username"], sess["role"], "referral_ack", "referral", rid, "ok")
                 return self._send(200, {"ok": True})
             if u.startswith("/api/referrals/") and u.endswith("/complete"):
                 if auth.auth_required() and sess["role"] not in ("anm", "admin"):
                     return self._send(403, {"error": "anm or admin role required"})
                 rid = int(u.split("/")[3])
-                db.set_referral_status(rid, "completed")
+                if not db.set_referral_status(rid, "completed", scope=self._db_scope(sess)):
+                    return self._send(404, {"error": "referral not found"})
                 audit.log(sess["username"], sess["role"], "referral_complete", "referral", rid, "ok")
                 return self._send(200, {"ok": True})
             if u.startswith("/api/tasks/") and u.endswith("/done"):
                 tid = int(u.split("/")[3])
-                db.set_task_status(tid, "done")
+                if not db.set_task_status(tid, "done", scope=self._db_scope(sess)):
+                    return self._send(404, {"error": "task not found"})
                 sc = self._notif_scope(sess)
                 notifications.resolve_task_notifications(tid, user_id=sc["user_id"], demo_session_id=sc["demo_session_id"])
                 audit.log(sess["username"], sess["role"], "task_done", "task", tid, "ok")

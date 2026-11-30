@@ -196,7 +196,7 @@ async function main() {
     const cacheDetails = await cdp.evaluate(`
       (async () => {
         const keys = await caches.keys();
-        const activeKey = keys.find(k => k === 'asha-talk-shell-v15') || keys.find(k => k.startsWith('asha-talk-shell-'));
+        const activeKey = keys.find(k => k === 'asha-talk-shell-v16') || keys.find(k => k.startsWith('asha-talk-shell-'));
         if (!activeKey) return { hasCache: false, keys, urls: [] };
         const cache = await caches.open(activeKey);
         const reqs = await cache.keys();
@@ -205,7 +205,7 @@ async function main() {
       })()
     `);
 
-    ok('Cache "asha-talk-shell-v15" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v15' && !cacheDetails.keys.includes('asha-talk-shell-v1') && !cacheDetails.keys.includes('asha-talk-shell-v2') && !cacheDetails.keys.includes('asha-talk-shell-v3') && !cacheDetails.keys.includes('asha-talk-shell-v4') && !cacheDetails.keys.includes('asha-talk-shell-v5') && !cacheDetails.keys.includes('asha-talk-shell-v6') && !cacheDetails.keys.includes('asha-talk-shell-v7') && !cacheDetails.keys.includes('asha-talk-shell-v8') && !cacheDetails.keys.includes('asha-talk-shell-v9') && !cacheDetails.keys.includes('asha-talk-shell-v10') && !cacheDetails.keys.includes('asha-talk-shell-v11') && !cacheDetails.keys.includes('asha-talk-shell-v12') && !cacheDetails.keys.includes('asha-talk-shell-v13') && !cacheDetails.keys.includes('asha-talk-shell-v14'));
+    ok('Cache "asha-talk-shell-v16" created (old caches removed)', cacheDetails.hasCache === true && cacheDetails.activeKey === 'asha-talk-shell-v16' && !cacheDetails.keys.includes('asha-talk-shell-v1') && !cacheDetails.keys.includes('asha-talk-shell-v2') && !cacheDetails.keys.includes('asha-talk-shell-v3') && !cacheDetails.keys.includes('asha-talk-shell-v4') && !cacheDetails.keys.includes('asha-talk-shell-v5') && !cacheDetails.keys.includes('asha-talk-shell-v6') && !cacheDetails.keys.includes('asha-talk-shell-v7') && !cacheDetails.keys.includes('asha-talk-shell-v8') && !cacheDetails.keys.includes('asha-talk-shell-v9') && !cacheDetails.keys.includes('asha-talk-shell-v10') && !cacheDetails.keys.includes('asha-talk-shell-v11') && !cacheDetails.keys.includes('asha-talk-shell-v12') && !cacheDetails.keys.includes('asha-talk-shell-v13') && !cacheDetails.keys.includes('asha-talk-shell-v14') && !cacheDetails.keys.includes('asha-talk-shell-v15'));
     ok('Cache contains /index.html', cacheDetails.urls.includes('/index.html'));
     ok('Cache contains /style.css', cacheDetails.urls.includes('/style.css'));
     ok('Cache contains /i18n.js', cacheDetails.urls.includes('/i18n.js'));
@@ -311,15 +311,28 @@ async function main() {
     ok('AshaIDB.addPending stores record in IndexedDB', idbAddRes.found === true);
     ok('Stored record matches exact patient name', idbAddRes.name === 'Pooja IDB Test');
 
-    // Test Draft saving & loading
+    // Test Draft saving & loading + Cross-account scope isolation
     const draftRes = await cdp.evaluate(`
       (async () => {
+        AshaIDB.setScope('user:alice');
+        await AshaIDB.saveDraft({ name: 'Alice Draft', pregnancy_month: 4 });
+        await AshaIDB.addPending({ client_id: 'alice-only-1', record: { name: 'Alice Pending' } });
+        AshaIDB.setScope('user:bob');
+        const bobDraft = await AshaIDB.loadDraft();
+        const bobPending = await AshaIDB.getPending();
+        AshaIDB.setScope('user:alice');
+        const aliceDraft = await AshaIDB.loadDraft();
+        await AshaIDB.removePending('alice-only-1');
+        AshaIDB.setScope('default');
         await AshaIDB.saveDraft({ name: 'Draft Patient Test', pregnancy_month: 4 });
         const draft = await AshaIDB.loadDraft();
-        return draft;
+        return { draft, aliceDraft, bobDraft, bobPendingCount: bobPending.length };
       })()
     `);
-    ok('AshaIDB.saveDraft and loadDraft work', draftRes && draftRes.name === 'Draft Patient Test');
+    ok('AshaIDB.saveDraft and loadDraft work', draftRes && draftRes.draft && draftRes.draft.name === 'Draft Patient Test');
+    ok('AshaIDB isolates drafts and pending queue across accounts',
+      draftRes.aliceDraft && draftRes.aliceDraft.name === 'Alice Draft' &&
+      draftRes.bobDraft === null && draftRes.bobPendingCount === 0);
 
     // Reload page in Chrome and verify data persists in IndexedDB
     await cdp.send('Page.reload');
@@ -473,8 +486,8 @@ async function main() {
     ok('Offline record successfully synced to server', syncRes.synced === true);
     ok('IndexedDB pending queue empty after sync', syncRes.remaining === 0);
 
-    // Verify server database now contains Sunita Devi from the synced visit
-    const serverCheckRes = await fetch(`${BASE_URL}/api/patients?q=Sunita`).then(r => r.json());
+    // Verify server database now contains Sunita Devi from the synced visit (using browser's demo session cookie)
+    const serverCheckRes = await cdp.evaluate(`fetch('/api/patients?q=Sunita').then(r => r.json())`);
     const foundOnServer = serverCheckRes.patients && serverCheckRes.patients.some(p => p.name.includes('Sunita'));
     ok('Synced visit stored in server SQLite database', foundOnServer === true);
 

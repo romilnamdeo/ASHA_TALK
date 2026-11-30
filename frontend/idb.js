@@ -34,17 +34,31 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
   }
 
+  var CURRENT_SCOPE = "default";
+
+  function draftKey() { return "draft:" + CURRENT_SCOPE; }
+  function lsPendingKey() { return "asha_pending_visits:" + CURRENT_SCOPE; }
+
   var API = {
+    setScope: function (scopeKey) {
+      CURRENT_SCOPE = String(scopeKey || "default");
+    },
+
     getPending: function () {
       return openDB().then(function (db) {
         return new Promise(function (resolve, reject) {
           var tx = db.transaction(STORE_QUEUE, "readonly");
           var req = tx.objectStore(STORE_QUEUE).getAll();
-          req.onsuccess = function () { resolve(req.result || []); };
+          req.onsuccess = function () {
+            var all = req.result || [];
+            resolve(all.filter(function (x) {
+              return (x.owner_key || "default") === CURRENT_SCOPE;
+            }));
+          };
           req.onerror = function () { reject(req.error); };
         });
       }).catch(function () {
-        return lsGet("asha_pending_visits", []);
+        return lsGet(lsPendingKey(), []);
       });
     },
 
@@ -52,6 +66,7 @@
       if (!item.client_id) {
         item.client_id = "cid-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
       }
+      item.owner_key = CURRENT_SCOPE;
       return openDB().then(function (db) {
         return new Promise(function (resolve, reject) {
           var tx = db.transaction(STORE_QUEUE, "readwrite");
@@ -60,10 +75,10 @@
           tx.onerror = function () { reject(tx.error); };
         });
       }).catch(function () {
-        var list = lsGet("asha_pending_visits", []);
+        var list = lsGet(lsPendingKey(), []);
         var idx = list.findIndex(function (x) { return x.client_id === item.client_id; });
         if (idx >= 0) { list[idx] = item; } else { list.push(item); }
-        lsSet("asha_pending_visits", list);
+        lsSet(lsPendingKey(), list);
         return item;
       });
     },
@@ -77,8 +92,8 @@
           tx.onerror = function () { reject(tx.error); };
         });
       }).catch(function () {
-        var list = lsGet("asha_pending_visits", []).filter(function (x) { return x.client_id !== clientId; });
-        lsSet("asha_pending_visits", list);
+        var list = lsGet(lsPendingKey(), []).filter(function (x) { return x.client_id !== clientId; });
+        lsSet(lsPendingKey(), list);
       });
     },
 
@@ -86,12 +101,12 @@
       return openDB().then(function (db) {
         return new Promise(function (resolve, reject) {
           var tx = db.transaction(STORE_META, "readwrite");
-          tx.objectStore(STORE_META).put({ key: "draft", value: draft });
+          tx.objectStore(STORE_META).put({ key: draftKey(), value: draft });
           tx.oncomplete = function () { resolve(); };
           tx.onerror = function () { reject(tx.error); };
         });
       }).catch(function () {
-        lsSet("asha_draft", draft);
+        lsSet("asha_" + draftKey(), draft);
       });
     },
 
@@ -99,12 +114,12 @@
       return openDB().then(function (db) {
         return new Promise(function (resolve) {
           var tx = db.transaction(STORE_META, "readonly");
-          var req = tx.objectStore(STORE_META).get("draft");
+          var req = tx.objectStore(STORE_META).get(draftKey());
           req.onsuccess = function () { resolve(req.result ? req.result.value : null); };
           req.onerror = function () { resolve(null); };
         });
       }).catch(function () {
-        return lsGet("asha_draft", null);
+        return lsGet("asha_" + draftKey(), null);
       });
     }
   };
