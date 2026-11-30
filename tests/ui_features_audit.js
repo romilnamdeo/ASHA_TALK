@@ -365,6 +365,66 @@ async function main() {
     })()`);
     ok('no-speech during active clarify preserves clarify state and answering field',
       noSpeechAudit.mode === 'clarify' && noSpeechAudit.answering === 'bp');
+
+    // --- 7. End-to-End ANM Referral Report Workflow & 6-Language Confirmation ---
+    await cdp.evalJS("document.getElementById('lang').value='en-IN'; document.getElementById('lang').dispatchEvent(new Event('change')); document.getElementById('btn-cancel-visit') && document.getElementById('btn-cancel-visit').click();");
+    await sleep(300);
+    await cdp.evalJS("window.__asha.handle('Sunita saat mahine ki pregnant hai.');");
+    await sleep(450);
+    await cdp.evalJS("window.__asha.handle('BP 150 by 100 hai.');");
+    await sleep(450);
+    await cdp.evalJS("window.__asha.handle('Pairon mein sujan hai aur sir mein dard hai.');");
+    await sleep(450);
+    await cdp.evalJS("window.__asha.handle('Haan');");
+    await sleep(600);
+    const refOffer = await cdp.evalJS(`(${visHelper})(['refcard','refask','ref-yes','ref-no','refmsg'])`);
+    const refOfferMode = await cdp.evalJS("window.__asha.S.mode");
+    ok('First Haan saves visit and offers ANM referral',
+      refOfferMode === 'referral' && refOffer.refcard !== 'none' && refOffer.refask !== 'none' && refOffer['ref-yes'] !== 'none');
+
+    // Second Haan triggers referral report generation (even without GPS/Telegram)
+    await cdp.evalJS("window.__asha.handle('Haan');");
+    await sleep(900);
+    const refDone = await cdp.evalJS(`(function(){
+      var vis = (${visHelper})(['refcard','refmsg','refstatus','ref-controls','ref-copy','ref-print','ref-view-patient','ref-view-referrals','ref-next-visit','refask']);
+      return {
+        mode: window.__asha.S.mode,
+        refId: window.__asha.S.lastReferralId,
+        msg: document.getElementById('refmsg').textContent,
+        status: document.getElementById('refstatus').textContent,
+        vis: vis
+      };
+    })()`);
+    ok('Second Haan generates ANM referral report and keeps #refcard + #refmsg visible (referral_done)',
+      refDone.mode === 'referral_done' && !!refDone.refId &&
+      refDone.vis.refcard !== 'none' && refDone.vis.refmsg !== 'none' &&
+      refDone.vis['ref-controls'] !== 'none' && refDone.vis['ref-view-referrals'] !== 'none' &&
+      refDone.vis['ref-next-visit'] !== 'none' && refDone.vis.refask === 'none');
+    ok('ANM referral report includes Sunita, 150/100, swelling, headache, ANM / PHC',
+      refDone.msg.includes('Sunita') && refDone.msg.includes('150/100') &&
+      refDone.msg.includes('swelling') && refDone.msg.includes('headache') &&
+      refDone.msg.includes('ANM / PHC'));
+    await cdp.evalJS("document.getElementById('refcard').scrollIntoView({block:'center'});");
+    await sleep(150);
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'anm_referral_report.png'));
+
+    // Click View Referrals and verify Sunita appears in Referrals section
+    await cdp.evalJS("document.getElementById('ref-view-referrals').click();");
+    await sleep(450);
+    const refHist = await cdp.evalJS("document.getElementById('ref-list').textContent");
+    ok('Referrals section displays newly created Sunita ANM referral', refHist.includes('Sunita'));
+
+    // 6-language confirmation & decline classification check
+    const sixLangConf = await cdp.evalJS(`(function(){
+      var P = window.AshaLocalParser;
+      var pos = ['yes', 'हाँ', 'haan', 'हो', 'হ্যাঁ', 'હા'];
+      var neg = ['no', 'नहीं', 'nahi', 'नाही', 'না', 'ના'];
+      return {
+        posOk: pos.every(function(w){ return P.classifyConfirmation(w) === 'yes'; }),
+        negOk: neg.every(function(w){ return P.classifyConfirmation(w) === 'no'; })
+      };
+    })()`);
+    ok('6-language referral confirmation and decline phrases classify accurately', sixLangConf.posOk && sixLangConf.negOk);
   } finally {
     if (cdp) cdp.close();
     chrome.kill('SIGKILL');

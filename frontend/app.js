@@ -127,7 +127,7 @@
     var isProc = code === "processing";
     var isClarify = S.mode === "clarify";
     var isConfirm = S.mode === "confirm" && !isErr;
-    var isSaved = (S.mode === "saved" || S.mode === "referral") && !isErr;
+    var isSaved = (S.mode === "saved" || S.mode === "referral" || S.mode === "referral_done") && !isErr;
     var activeFlow = isListen || S.paused || isClarify || isConfirm;
 
     if ($("btn-stop")) { $("btn-stop").hidden = !isListen; }
@@ -146,7 +146,7 @@
     if ($("confirm")) { $("confirm").hidden = !(isClarify || isConfirm || isSaved); }
     if ($("confirm-btns")) { $("confirm-btns").hidden = !isConfirm; }
     if ($("saved-actions")) { $("saved-actions").hidden = !isSaved; }
-    if ($("refcard")) { $("refcard").hidden = S.mode !== "referral"; }
+    if ($("refcard")) { $("refcard").hidden = S.mode !== "referral" && S.mode !== "referral_done"; }
     if ($("go")) { $("go").disabled = isProc; }
   }
 
@@ -1283,7 +1283,17 @@
     api("/api/referrals/decline", { visit_id: S.visitId, reason: "Worker declined referral" }).then(refreshDash, function () {});
     $("refstatus").textContent = t("ref_declined");
     $("refask").hidden = true;
-    finish();
+    // Keep refcard visible showing the decline confirmation; reset conversation state
+    S.mode = "referral_done";
+    S.paused = false;
+    S.draft = null;
+    S.answering = null;
+    S.parts = [];
+    S.lastQuestion = "";
+    if (S.idleTimer) { clearTimeout(S.idleTimer); S.idleTimer = null; }
+    if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(null); }
+    setVoiceState("saved", t("saved_status", { due: S.lastDue }));
+    renderControls("saved");
   }
 
   function validLatLng(lat, lng) {
@@ -1368,21 +1378,49 @@
       function (r) {
         S.referring = false;
         if (!r.ok) {
+          // On error: stay in referral mode so user can retry
+          S.mode = "referral";
+          $("refask").hidden = false;
           $("refstatus").textContent = t("err_save_fail") + ((r.data && r.data.error) || "");
+          renderControls("saved");
           return;
         }
         S.lastReferralId = r.data.referral_id;
         $("refmsg").hidden = false;
         $("refmsg").textContent = r.data.message || r.data.error;
-        $("refstatus").textContent = (r.data.delivery || "") + " · Status: " + (r.data.status || "pending");
+        var deliveryLine = r.data.delivery ? (r.data.delivery + " · ") : "";
+        $("refstatus").textContent = deliveryLine + t("ref_status_prefix") + (r.data.status || "pending");
         if ($("ref-controls")) { $("ref-controls").hidden = false; }
-        finish();
+        // Transition to referral_done: keeps refcard visible, resets conversation
+        S.mode = "referral_done";
+        S.paused = false;
+        S.draft = null;
+        S.answering = null;
+        S.parts = [];
+        S.lastQuestion = "";
+        S.lastQuestionObj = null;
+        S.lastReadbackObj = null;
+        if (S.idleTimer) { clearTimeout(S.idleTimer); S.idleTimer = null; }
+        if (typeof AshaIDB !== "undefined") { AshaIDB.saveDraft(null); }
+        setVoiceState("saved", t("saved_status", { due: S.lastDue }));
+        renderControls("saved");
+        if ($("refcard") && $("refcard").scrollIntoView) {
+          $("refcard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        // Update ref-view-patient link with real patient id
+        if ($("ref-view-patient") && S.lastPatientId && $("ref-view-patient").setAttribute) {
+          $("ref-view-patient").setAttribute("data-patient-id", S.lastPatientId);
+        }
+        speak(t("ref_done_spoken"));
         refreshDash();
         refreshNotifications();
       },
       function () {
         S.referring = false;
+        S.mode = "referral";
+        $("refask").hidden = false;
         $("refstatus").textContent = t("err_save_fail");
+        renderControls("saved");
       }
     );
   }
@@ -1870,6 +1908,16 @@
 
     $("ref-yes").onclick = sendReferral;
     $("ref-no").onclick = skipReferral;
+    if ($("ref-view-referrals")) { $("ref-view-referrals").onclick = function () { showSection("referrals"); }; }
+    if ($("ref-next-visit")) {
+      $("ref-next-visit").onclick = function () {
+        S.mode = "idle";
+        $("refcard").hidden = true;
+        renderControls("ready");
+        setVoiceState("ready");
+        setStatus(t("ready_status"));
+      };
+    }
 
     $("dup-list").onclick = function (e) {
       var pid = e.target.getAttribute && e.target.getAttribute("data-pick-pid");
