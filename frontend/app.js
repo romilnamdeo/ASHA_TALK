@@ -1535,8 +1535,10 @@
   /* ---------- offline queue + sync ---------- */
   function renderNet(force) {
     var online = (typeof force === "boolean") ? force : navigator.onLine;
-    $("b-net").textContent = online ? t("online") : t("offline");
-    $("b-net").className = "badge " + (online ? "on" : "off");
+    if ($("b-net")) {
+      $("b-net").textContent = online ? t("online") : t("offline");
+      $("b-net").className = "badge " + (online ? "on" : "off");
+    }
     if ($("conn-pill")) {
       $("conn-pill").textContent = online ? t("online") : t("offline");
       $("conn-pill").className = "pill " + (online ? "online" : "offline");
@@ -1546,6 +1548,19 @@
         if ($("qn")) { $("qn").textContent = String(q.length); }
         if ($("sync")) {
           $("sync").innerHTML = esc(t("sync_btn", { n: q.length })).replace(String(q.length), '<span id="qn">' + q.length + "</span>");
+        }
+        var sb = $("notif-sync-banner");
+        if (sb) {
+          if (q.length > 0) {
+            sb.hidden = false;
+            sb.innerHTML = '<div class="notif-item-top"><strong>🔄 ' + esc(t("sync_btn", { n: q.length })) + '</strong></div>' +
+              '<div class="small-note">' + esc(t("offline_queued_status")) + '</div>' +
+              '<div class="notif-item-actions"><button type="button" class="btn btn-sm" id="btn-notif-sync">' + esc(t("sync_btn", { n: q.length })) + '</button></div>';
+            if ($("btn-notif-sync")) { $("btn-notif-sync").onclick = syncQueue; }
+          } else {
+            sb.hidden = true;
+            sb.innerHTML = "";
+          }
         }
       });
     }
@@ -1818,7 +1833,7 @@
     if ($("qa-followups")) { $("qa-followups").onclick = function () { showSection("followups"); }; }
     if ($("qa-referrals")) { $("qa-referrals").onclick = function () { showSection("referrals"); }; }
     $("qa-seed").onclick = function () { api("/api/demo/seed", {}).then(refreshDash); };
-    $("sync").onclick = syncQueue;
+    if ($("sync")) { $("sync").onclick = syncQueue; }
     window.syncQueue = syncQueue;
     $("seed").onclick = function () { api("/api/demo/seed", {}).then(refreshDash); };
     $("btn-export").onclick = function () { window.open("/api/export", "_blank"); };
@@ -1835,11 +1850,15 @@
     api("/api/config").then(
       function (r) {
         S.publicDemo = Boolean(r.data.public_demo);
-        $("b-ai").textContent = r.data.ai_key_set ? "AI Provider Configured" : "Built-in Parser Active";
-        $("b-ai").className = "badge " + (r.data.ai_key_set ? "on" : "neutral");
+        if ($("b-ai")) {
+          $("b-ai").textContent = r.data.ai_key_set ? "AI Provider Configured" : "Built-in Parser Active";
+          $("b-ai").className = "badge " + (r.data.ai_key_set ? "on" : "neutral");
+        }
         var tgLive = r.data.telegram_set && !r.data.public_demo;
-        $("b-tg").textContent = tgLive ? "Telegram: Configured" : "Telegram Preview Mode";
-        $("b-tg").className = "badge " + (tgLive ? "on" : "off");
+        if ($("b-tg")) {
+          $("b-tg").textContent = tgLive ? "Telegram: Configured" : "Telegram Preview Mode";
+          $("b-tg").className = "badge " + (tgLive ? "on" : "off");
+        }
         if ($("sys-status")) {
           $("sys-status").innerHTML =
             '<div class="frow"><span>Application Version</span><b>' + esc(r.data.version) + "</b></div>" +
@@ -1850,7 +1869,7 @@
             '<div class="frow"><span>Maps Integration</span><b>Browser Geolocation + Google Maps Links</b></div>';
         }
       },
-      function () { $("b-ai").textContent = "Server not reachable"; }
+      function () { if ($("b-ai")) { $("b-ai").textContent = "Server not reachable"; } }
     );
 
     renderNet();

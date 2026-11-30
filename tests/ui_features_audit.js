@@ -202,6 +202,9 @@ async function main() {
       ['btn-stop','btn-pause','btn-cancel-visit','btn-retry','clarify-actions','btn-not-measured','btn-no-symptoms','btn-sym-unknown','confirm','refcard'].every(k => readyVis[k] === 'none'),
       JSON.stringify(readyVis));
     await cdp.screenshot(path.join(SCREENSHOT_DIR, 'desktop_ready_clean.png'));
+    await cdp.screenshot(path.join(SCREENSHOT_DIR, 'sidebar_after.png'));
+    const sidebarClean = await cdp.evalJS("document.querySelector('#sidebar .sidebar-footer') === null && document.querySelectorAll('#sidebar .nav-btn').length === 7 && !document.getElementById('system-status-details')?.open && getComputedStyle(document.getElementById('conn-pill')).display !== 'none'");
+    ok('Sidebar footer removed, 7 nav items & header conn-pill kept, Settings System Status collapsed', sidebarClean === true);
 
     // Mobile 360px ready screenshot
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 640, deviceScaleFactor: 2, mobile: true });

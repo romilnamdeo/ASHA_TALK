@@ -108,15 +108,6 @@
           <button class="nav-btn" data-nav="settings" data-i18n="nav_settings">⚙️ Settings</button>
         </nav>
       </div>
-
-      <div class="sidebar-footer">
-        <div class="badges">
-          <span id="b-net" class="badge">…</span>
-          <span id="b-ai" class="badge">AI: …</span>
-          <span id="b-tg" class="badge">Telegram: …</span>
-        </div>
-        <button id="sync" class="btn btn-outline full-w">🔄 Pending Sync: <span id="qn">0</span></button>
-      </div>
     </aside>
 
     <div class="main-wrap">
@@ -556,9 +547,19 @@
             <pre id="diag-log" class="pre small-note" style="max-height:150px;overflow-y:auto">No recognition events logged yet.</pre>
           </div>
 
-          <div class="card">
-            <h3 data-i18n="sys_title">System, Integrations &amp; Connectivity</h3>
-            <div id="sys-status" class="stack"></div>
+          <div class="card" id="system-status-card">
+            <details id="system-status-details" class="collapsible-box" style="margin-top:0">
+              <summary data-i18n="sys_title">System Status</summary>
+              <div class="badges" style="margin:10px 0">
+                <span id="b-net" class="badge">…</span>
+                <span id="b-ai" class="badge">AI: …</span>
+                <span id="b-tg" class="badge">Telegram: …</span>
+              </div>
+              <div id="sys-status" class="stack"></div>
+              <div class="row row-start" style="margin-top:10px">
+                <button id="sync" class="btn btn-outline btn-sm">🔄 Pending Sync: <span id="qn">0</span></button>
+              </div>
+            </details>
           </div>
 
           <div class="card">
@@ -666,6 +667,7 @@
       <button class="chip" data-nfilter="referral" data-i18n="nf_referral">Referrals</button>
       <button class="chip" data-nfilter="system" data-i18n="nf_system">System</button>
     </div>
+    <div id="notif-sync-banner" class="notif-item high unread" style="margin:10px 14px 0" hidden></div>
     <div id="notif-list" class="notif-list"></div>
     <div id="notif-empty" class="muted center-txt" style="padding:20px" hidden data-i18n="notif_empty">No notifications right now.</div>
   </aside>
